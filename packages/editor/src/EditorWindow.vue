@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <section
     class="momark-window"
     :data-editor-theme="editorTheme === 'default' ? undefined : editorTheme"

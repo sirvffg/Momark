@@ -2,6 +2,7 @@
   "name": "@momark/editor",
   "version": "0.1.0",
   "private": false,
+  "license": "AGPL-3.0-or-later",
   "type": "module",
   "main": "./src/index.ts",
   "module": "./src/index.ts",

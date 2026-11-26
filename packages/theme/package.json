@@ -2,6 +2,7 @@
   "name": "@momark/theme",
   "version": "0.1.0",
   "private": false,
+  "license": "AGPL-3.0-or-later",
   "exports": {
     "./aemeath.css": "./src/aemeath.css",
     "./momark.css": "./src/momark.css"

@@ -2,6 +2,7 @@
   "name": "momark",
   "version": "0.1.0",
   "private": true,
+  "license": "AGPL-3.0-or-later",
   "description": "Momark — 一套内核，三种接入面的 Markdown 引擎",
   "workspaces": [
     "packages/*",

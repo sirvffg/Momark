@@ -240,3 +240,23 @@ zip 可直接作为 GitHub Release 附件上传。参数：
   --momark-radius: 20px;
 }
 ```
+
+## 开源协议与商业授权 / License & Commercial Licensing
+
+本项目采用 **[GNU AGPL-3.0](./LICENSE)** 或更新版本许可。
+
+- 任何个人或组织均可**免费**使用、学习、修改和分发，包括商业用途——前提是遵守 AGPL-3.0 的开源义务：修改、衍生作品或基于本项目提供的网络服务，须按 AGPL-3.0 向用户开放相应源码。
+- 如需**闭源商用**（不公开衍生源码、嵌入专有产品、SaaS 部署但不愿履行开源义务等），必须联系作者获取**商业授权**。
+- 接受外部贡献前，贡献者须确认 [CLA.md](./CLA.md)（中英双语），以保证项目方有权对贡献代码进行双许可（含闭源商业许可）。
+
+商业授权与其它许可问题请联系：2648181326@qq.com 或 xhxm2232@gmail.com
+
+---
+
+This project is licensed under **[GNU AGPL-3.0](./LICENSE)** or any later version.
+
+- Any individual or organization may **freely** use, study, modify, and redistribute the project, including for commercial purposes — provided the copyleft obligations of AGPL-3.0 are honored: modifications, derivative works, or network services built on this project must make the corresponding source available to users under AGPL-3.0.
+- For **closed-source commercial use** (keeping derivative sources closed, embedding into proprietary products, SaaS deployment without fulfilling the open-source obligations, etc.), a **commercial license** from the author is required.
+- Before external contributions are accepted, contributors must confirm the [CLA.md](./CLA.md) (bilingual), ensuring the project maintainer may dual-license contributed code (including closed-source commercial licensing).
+
+For commercial licensing and other inquiries, contact: 2648181326@qq.com or xhxm2232@gmail.com
