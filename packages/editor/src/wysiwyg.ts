@@ -337,12 +337,28 @@ function buildDecorations(state: EditorState): DecorationSet {
   }
   const codeRanges: CodeRange[] = []
 
+  // frontmatter（文档以 --- 开头到下一条 --- 为止）：元数据区保持原样，不做任何装饰（预览也不渲染它）
+  let fmBoundary = 0
+  if (doc.line(1).text.trim() === '---') {
+    for (let i = 2; i <= Math.min(doc.lines, 20); i++) {
+      if (doc.line(i).text.trim() === '---') {
+        fmBoundary = doc.line(i).to
+        break
+      }
+    }
+  }
+  // 空行本身已占一行，紧邻空行的块间距不再叠加（对齐预览 margin 塌陷后的节奏）
+  const prevBlank = (lineNo: number): boolean => lineNo > 1 && /^\s*$/.test(doc.line(lineNo - 1).text)
+  const nextBlank = (lineNo: number): boolean =>
+    lineNo < doc.lines && /^\s*$/.test(doc.line(lineNo + 1).text)
+
   tree.iterate({
     from: 0,
     to,
     enter(node) {
       const name = node.name
 
+      if (fmBoundary && node.to <= fmBoundary) return false
       if (name === 'FencedCode') {
         codeRanges.push({ from: node.from, to: node.to })
         // 首尾行单独标类：首行承载语言标签与顶部内边距，尾行收底
@@ -353,15 +369,15 @@ function buildDecorations(state: EditorState): DecorationSet {
           const extra = i === first ? ' momark-wys-code-first' : i === last ? ' momark-wys-code-last' : ''
           ranges.push(Decoration.line({ class: `momark-wys-code${extra}` }).range(line.from))
         }
-        // pre 的 1.6em 外边距走行间占位
+        // pre 的 1.6em 外边距走行间占位；紧邻空行时不再叠加
         const firstLine = doc.line(first)
         const lastLine = doc.line(last)
-        if (first > 1) {
+        if (first > 1 && !prevBlank(first)) {
           ranges.push(
             Decoration.replace({ widget: new SpacerWidget(25.6), block: true }).range(firstLine.from)
           )
         }
-        if (last < doc.lines) {
+        if (last < doc.lines && !nextBlank(last)) {
           ranges.push(
             Decoration.replace({ widget: new SpacerWidget(25.6), block: true }).range(doc.line(last + 1).from)
           )
@@ -382,14 +398,14 @@ function buildDecorations(state: EditorState): DecorationSet {
         const level = Math.min(Math.max(Number(name.slice(-1)) || 1, 1), 6)
         const line = doc.lineAt(node.from)
         addLineClass(node.from, node.to, `momark-wys-h${level}`, doc, ranges)
-        // 段间距插在行外（与预览 margin 一致），行盒只包住文字
+        // 段间距插在行外（与预览 margin 一致），行盒只包住文字；紧邻空行时不再叠加
         const [before, after] = HEADING_SPACERS[level]
-        if (line.number > 1) {
+        if (line.number > 1 && !prevBlank(line.number)) {
           ranges.push(
             Decoration.replace({ widget: new SpacerWidget(before), block: true }).range(line.from)
           )
         }
-        if (line.number < doc.lines) {
+        if (line.number < doc.lines && !nextBlank(line.number)) {
           const next = doc.line(line.number + 1)
           ranges.push(
             Decoration.replace({ widget: new SpacerWidget(after), block: true }).range(next.from)
@@ -406,21 +422,46 @@ function buildDecorations(state: EditorState): DecorationSet {
       if (name === 'Blockquote') {
         const firstL = doc.lineAt(node.from)
         const lastL = doc.lineAt(node.to)
+        // 提示块：首行 > [!TYPE] 时按 callout 渲染（左条颜色随类型，规则同 core alertsPlugin）
+        const alertMatch = /^\s*>\s*\[!([A-Z]+)\][ \t]?/.exec(firstL.text)
+        const alertType =
+          alertMatch && ['NOTE', 'TIP', 'IMPORTANT', 'WARNING', 'CAUTION'].includes(alertMatch[1])
+            ? alertMatch[1].toLowerCase()
+            : ''
+        const blockClass = alertType ? `momark-wys-callout momark-wys-callout-${alertType}` : 'momark-wys-quote'
         for (let i = firstL.number; i <= lastL.number; i++) {
           const line = doc.line(i)
-          const extra = i === firstL.number ? ' momark-wys-quote-first' : i === lastL.number ? ' momark-wys-quote-last' : ''
-          ranges.push(Decoration.line({ class: `momark-wys-quote${extra}` }).range(line.from))
+          const suffix =
+            i === firstL.number
+              ? alertType
+                ? ' momark-wys-callout-first'
+                : ' momark-wys-quote-first'
+              : i === lastL.number
+                ? alertType
+                  ? ' momark-wys-callout-last'
+                  : ' momark-wys-quote-last'
+                : ''
+          ranges.push(Decoration.line({ class: `${blockClass}${suffix}` }).range(line.from))
         }
-        // 引用块的 1.4em 外边距走行间占位
-        if (firstL.number > 1) {
+        // 隐藏 [!TYPE] 标记（不含 > 记号，避免与 QuoteMark 装饰重叠）；光标进入时回显
+        if (alertMatch) {
+          const markFrom = firstL.from + alertMatch[0].indexOf('[!')
+          const markTo = firstL.from + alertMatch[0].length
+          if (!selOverlaps(state, markFrom, markTo)) {
+            ranges.push(Decoration.replace({}).range(markFrom, markTo))
+          }
+        }
+        // 外边距走行间占位（callout 1.5em / 引用 1.4em）；紧邻空行时不再叠加
+        const margin = alertType ? 24 : 22.4
+        if (firstL.number > 1 && !prevBlank(firstL.number)) {
           ranges.push(
-            Decoration.replace({ widget: new SpacerWidget(22.4), block: true }).range(firstL.from)
+            Decoration.replace({ widget: new SpacerWidget(margin), block: true }).range(firstL.from)
           )
         }
-        if (lastL.number < doc.lines) {
+        if (lastL.number < doc.lines && !nextBlank(lastL.number)) {
           const next = doc.line(lastL.number + 1)
           ranges.push(
-            Decoration.replace({ widget: new SpacerWidget(22.4), block: true }).range(next.from)
+            Decoration.replace({ widget: new SpacerWidget(margin), block: true }).range(next.from)
           )
         }
         return
@@ -518,8 +559,23 @@ function buildDecorations(state: EditorState): DecorationSet {
         return false
       }
       if (name === 'HorizontalRule') {
+        // 行级标类：行盒收紧（预览里 hr 元素框只有 1px），2.4em 外边距走行间占位
+        const line = doc.lineAt(node.from)
+        ranges.push(Decoration.line({ class: 'momark-wys-hr-line' }).range(line.from))
         if (!selOverlaps(state, node.from, node.to)) {
           ranges.push(Decoration.replace({ widget: new HrWidget() }).range(node.from, node.to))
+        }
+        if (line.number > 1 && !prevBlank(line.number)) {
+          ranges.push(
+            Decoration.replace({ widget: new SpacerWidget(38.4), block: true }).range(line.from)
+          )
+        }
+        if (line.number < doc.lines && !nextBlank(line.number)) {
+          ranges.push(
+            Decoration.replace({ widget: new SpacerWidget(38.4), block: true }).range(
+              doc.line(line.number + 1).from
+            )
+          )
         }
         return false
       }
