@@ -163,16 +163,6 @@ flowchart LR
 
 ---
 
-## 定义列表
-
-Momark
-: 一套 Markdown 编辑与渲染套件
-
-Momark Editor
-: 窗口化书写体验的编辑器
-
----
-
 ## 脚注
 
 这里有一个脚注[^1]，还有一个长脚注[^long]。

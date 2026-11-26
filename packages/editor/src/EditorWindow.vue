@@ -106,6 +106,13 @@
         </button>
         <button
           type="button"
+          :class="{ 'is-active': state.mode === 'wysiwyg' }"
+          @click.stop="emit('patch', { mode: 'wysiwyg' })"
+        >
+          所见
+        </button>
+        <button
+          type="button"
           :class="{ 'is-active': state.mode === 'split' }"
           @click.stop="emit('patch', { mode: 'split' })"
         >
@@ -658,7 +665,7 @@
     </div>
 
     <div ref="bodyEl" class="momark-window__body">
-      <div class="momark-sidebar" :class="{ 'momark-sidebar--compact': state.mode === 'edit' }">
+      <div class="momark-sidebar" :class="{ 'momark-sidebar--compact': state.mode === 'edit' || state.mode === 'wysiwyg' }">
         <div class="momark-sidebar__list">
           <button
             class="momark-sidebar__item"
@@ -731,7 +738,7 @@
             <Maximize2 :size="14" :stroke-width="2" />
           </button>
           <button
-            v-if="state.mode !== 'edit'"
+            v-if="state.mode !== 'edit' && state.mode !== 'wysiwyg'"
             class="momark-sidebar__item momark-sidebar__item--mobile-preview"
             :class="{ 'is-active': mobilePreview }"
             type="button"
@@ -788,12 +795,12 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, type Component, type PropType } from 'vue'
-import { EditorState } from '@codemirror/state'
+import { Compartment, EditorState } from '@codemirror/state'
 import { EditorView, keymap, placeholder as placeholderExtension } from '@codemirror/view'
 import { redo, undo } from '@codemirror/commands'
 import { basicSetup } from 'codemirror'
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language'
-import { markdown } from '@codemirror/lang-markdown'
+import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
 import { tags } from '@lezer/highlight'
 import katex from 'katex'
 import {
@@ -878,11 +885,13 @@ import { GRAPHVIZ_URL } from './graphviz-asset'
 import { ECHARTS_URL } from './echarts-asset'
 import { JSZIP_URL, DOCX_PREVIEW_URL, XLSX_URL, PPTX_PREVIEW_URL } from './preview-assets'
 import { collapseLongData } from './fold'
+import { wysiwyg } from './wysiwyg'
 import ColorPicker from './ColorPicker.vue'
 import Toc from './Toc.vue'
 import type {
   MomarkDocument,
   MomarkUploadHandler,
+  MomarkViewMode,
   MomarkWindowGeometry,
   MomarkWindowState
 } from './types'
@@ -1621,7 +1630,8 @@ function currentPreviewTopLine(): number {
 }
 
 function updateEditorTocCurrent(): void {
-  if (!view || props.state.mode !== 'edit') return
+  const mode = props.state.mode
+  if (!view || (mode !== 'edit' && mode !== 'wysiwyg')) return
   const line = currentEditorTopLine()
   let active = outline.value[0]?.line ?? 0
   for (const item of outline.value) {
@@ -1969,7 +1979,10 @@ function mountEditor(): void {
           { key: 'Mod-Shift-x', preventDefault: true, run: () => shortcut('strike') }
         ]),
         basicSetup,
-        markdown(),
+        markdownCompartment.of(
+          props.state.mode === 'wysiwyg' ? markdown({ base: markdownLanguage }) : markdown()
+        ),
+        wysiwygCompartment.of(props.state.mode === 'wysiwyg' ? wysiwyg : []),
         syntaxHighlighting(markdownHighlight),
         EditorView.lineWrapping,
         collapseLongData(),
@@ -1979,7 +1992,7 @@ function mountEditor(): void {
           if (update.selectionSet || update.docChanged) selectionTick.value += 1
           if (update.selectionSet || update.docChanged || update.focusChanged) syncLineBar()
           // 编辑模式里动了光标，目录高亮交回给光标，而不是沿用滚动 spy 的旧行号
-          if (update.selectionSet && props.state.mode === 'edit') tocActiveLine.value = 0
+          if (update.selectionSet && (props.state.mode === 'edit' || props.state.mode === 'wysiwyg')) tocActiveLine.value = 0
           if (update.selectionSet || update.focusChanged) {
             // 有选区时不再叠加高亮当前行，避免双击后下一行也像被激活
             const hasSelection = update.state.selection.ranges.some((range) => !range.empty)
@@ -1995,6 +2008,21 @@ function mountEditor(): void {
   scrollHost.value = view.scrollDOM
   view.scrollDOM.addEventListener('scroll', onEditorScroll, { passive: true })
   view.scrollDOM.addEventListener('wheel', releaseScrollSync, { passive: true })
+}
+
+/** 所见模式装饰层开关：随模式切换热插拔，不影响其它模式 */
+const wysiwygCompartment = new Compartment()
+/** 所见模式下解析器切到 GFM（表格/删除线/任务/上下标）；其它模式保持原 Commonmark */
+const markdownCompartment = new Compartment()
+
+function applyWysiwygMode(mode: MomarkViewMode): void {
+  const on = mode === 'wysiwyg'
+  view?.dispatch({
+    effects: [
+      wysiwygCompartment.reconfigure(on ? wysiwyg : []),
+      markdownCompartment.reconfigure(on ? markdown({ base: markdownLanguage }) : markdown())
+    ]
+  })
 }
 
 /* ---------- 空行快捷格式条：光标停在空行时浮出 ---------- */
@@ -3311,7 +3339,7 @@ function jumpToHeading(item: { line: number; id?: string }): void {
   const mode = props.state.mode
   const pane = previewPaneEl.value
   const editorVisible = mode !== 'preview' && !!view
-  const previewVisible = mode !== 'edit' && !!pane
+  const previewVisible = (mode === 'split' || mode === 'preview') && !!pane
   const heading = findPreviewHeading(lineNumber, item.id)
   const tasks: Array<Promise<void>> = []
 
@@ -3630,6 +3658,7 @@ watch(
     const sourceLine = prevMode === 'preview' ? currentPreviewTopLine() : currentEditorTopLine()
     toolbarScrolled.value = false
     lineBar.value = null
+    applyWysiwygMode(mode)
     await nextTick()
     bindToolbarObserver()
     await nextTick()

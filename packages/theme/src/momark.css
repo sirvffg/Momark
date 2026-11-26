@@ -1187,6 +1187,181 @@
 .momark-window.mode-preview .momark-pane--editor { display: none; }
 .momark-window.mode-preview .momark-pane--preview { flex-basis: 100%; border-left: 0; }
 
+/* 所见模式：编辑区独占（布局同编辑模式），预览隐藏；只增不改，不影响其它模式 */
+.momark-window.mode-wysiwyg .momark-pane--preview { display: none; }
+.momark-window.mode-wysiwyg .momark-pane--editor { flex-basis: 100%; }
+.momark-window.mode-wysiwyg .cm-content { padding-right: 23px; }
+
+/* ---------- 所见模式：装饰层渲染样式（类只由 wysiwyg 装饰注入，其它模式不会出现） ----------
+   全部取值逐项对照 aemeath.css 预览（基准 16px / 行高 1.82）的像素计算值。 */
+/* 基准排版：与预览正文一致 */
+.momark-window.mode-wysiwyg .cm-editor { --momark-cm-fs: 16px; }
+.momark-window.mode-wysiwyg .cm-content { font-size: 16px; line-height: 1.82; }
+.momark-window.mode-wysiwyg .cm-line { line-height: 1.82; }
+
+/* 标题：aemeath h1~h6（1.9/1.5/1.25/1.08/1/1 em × 16px）。
+   段间距不在行盒里（padding 会让行框比字大很多），由行外的 momark-wys-spacer 块级占位承接 */
+.cm-editor .cm-line.momark-wys-h1 { font-size: 30.4px; font-weight: 700; line-height: 1.42; letter-spacing: -.005em; }
+.cm-editor .cm-line.momark-wys-h2 { position: relative; padding-left: 14px; font-size: 24px; font-weight: 700; line-height: 1.42; letter-spacing: -.005em; }
+.cm-editor .cm-line.momark-wys-h2::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: .28em;
+  bottom: .28em;
+  width: 4px;
+  border-radius: 4px;
+  background: var(--momark-primary);
+}
+.cm-editor .cm-line.momark-wys-h3 { font-size: 20px; font-weight: 700; line-height: 1.42; }
+.cm-editor .cm-line.momark-wys-h4 { font-size: 17.3px; font-weight: 700; line-height: 1.42; }
+.cm-editor .cm-line.momark-wys-h5 { font-size: 16px; font-weight: 700; line-height: 1.42; }
+.cm-editor .cm-line.momark-wys-h6 { font-size: 16px; font-weight: 700; line-height: 1.42; color: var(--momark-text-soft); }
+
+/* 行间占位：承载预览里的块级 margin，不进入任何行盒 */
+.cm-editor .momark-wys-spacer { width: 100%; pointer-events: none; }
+
+/* 引用块：aemeath blockquote（左条 3px、底色 7%、软色文字、右侧圆角 9px） */
+.cm-editor .cm-line.momark-wys-quote {
+  border-left: 3px solid var(--momark-primary);
+  background: color-mix(in oklch, var(--momark-primary) 7%, transparent);
+  color: var(--momark-text-soft);
+  padding-left: 19.2px;
+  padding-right: 12px;
+}
+.cm-editor .cm-line.momark-wys-quote:first-child,
+.cm-editor .cm-line.momark-wys-quote.momark-wys-quote-first { padding-top: 14.4px; border-top-right-radius: 9px; }
+.cm-editor .cm-line.momark-wys-quote-last { padding-bottom: 14.4px; border-bottom-right-radius: 9px; }
+
+/* 代码块：aemeath pre（底色、1px 描边、圆角 9px、13.5px/1.72、内边距 37.6/18.4/17.6，语言标签右上 11px） */
+.cm-editor .cm-line.momark-wys-code {
+  background: var(--momark-code-bg);
+  border-left: 1px solid var(--momark-line);
+  border-right: 1px solid var(--momark-line);
+  font-size: 13.5px;
+  line-height: 1.72;
+  padding-left: 18.4px;
+  padding-right: 18.4px;
+}
+.cm-editor .cm-line.momark-wys-code-first { border-top: 1px solid var(--momark-line); border-top-left-radius: 9px; border-top-right-radius: 9px; padding-top: 37.6px; }
+.cm-editor .cm-line.momark-wys-code-last { border-bottom: 1px solid var(--momark-line); border-bottom-left-radius: 9px; border-bottom-right-radius: 9px; padding-bottom: 17.6px; }
+.cm-editor .momark-wys-lang {
+  float: right;
+  margin-right: -6px;
+  color: var(--momark-text-soft);
+  font-size: 11px;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+/* 行内语法渲染（对齐 aemeath strong/em/code/mark/sup/sub/a） */
+.cm-editor .momark-wys-strong { font-weight: 650; }
+.cm-editor .momark-wys-em { font-style: italic; color: var(--momark-text-soft); }
+.cm-editor .momark-wys-strike { text-decoration: line-through; }
+.cm-editor .momark-wys-hl {
+  padding: 0 .22em;
+  border-radius: 4px;
+  background: color-mix(in oklch, var(--momark-primary) 26%, transparent);
+}
+/* 带规格高亮：与 core mark 输出（momark-hl--fg / momark-fs / 调色板）对齐 */
+.cm-editor .momark-wys-hl--fg,
+.cm-editor .momark-wys-hl-fs { padding: 0; border-radius: 0; background: transparent; }
+.cm-editor .momark-wys-hl-fs { color: inherit; }
+.cm-editor .momark-wys-hl-yellow { background: rgba(255, 214, 0, 0.38); }
+.cm-editor .momark-wys-hl-green { background: rgba(82, 196, 26, 0.26); }
+.cm-editor .momark-wys-hl-blue { background: rgba(64, 150, 255, 0.26); }
+.cm-editor .momark-wys-hl-pink { background: rgba(255, 105, 180, 0.26); }
+.cm-editor .momark-wys-hl-purple { background: rgba(146, 84, 222, 0.24); }
+.cm-editor .momark-wys-hl-orange { background: rgba(255, 140, 0, 0.28); }
+.cm-editor .momark-wys-hl-gray { background: rgba(140, 140, 140, 0.24); }
+/* 规格里的 align:… 由整行承接（与预览段落 text-align 一致） */
+.cm-editor .cm-line.momark-wys-align-center { text-align: center; }
+.cm-editor .cm-line.momark-wys-align-left { text-align: left; }
+.cm-editor .cm-line.momark-wys-align-right { text-align: right; }
+.cm-editor .momark-wys-sup { vertical-align: super; font-size: .74em; }
+.cm-editor .momark-wys-sub { vertical-align: sub; font-size: .74em; }
+.cm-editor .momark-wys-code-inline {
+  background: var(--momark-inline-code);
+  border-radius: 5px;
+  padding: .16em .42em;
+  font-size: .88em;
+  font-family: var(--momark-mono);
+}
+.cm-editor .momark-wys-link {
+  color: var(--momark-primary);
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-style: dashed;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+
+/* 块级组件（对齐 aemeath 列表/勾选框/图片/表格/公式） */
+.cm-editor .momark-wys-bullet,
+.cm-editor .momark-wys-num { color: var(--momark-primary); }
+/* 列表嵌套缩进：每层 1.5em，首层让出 marker 位置 */
+.cm-editor .cm-line.momark-wys-li2 { padding-left: 33px; }
+.cm-editor .cm-line.momark-wys-li3 { padding-left: 57px; }
+/* 勾选框：仿 Cherry 自绘（16×16、1.5px 描边、选中主题色+白勾） */
+.cm-editor .momark-wys-task {
+  appearance: none;
+  -webkit-appearance: none;
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  margin: 0 .5em 0 0;
+  border: 1.5px solid var(--momark-line);
+  border-radius: 4px;
+  background: transparent;
+  vertical-align: -3px;
+  cursor: pointer;
+  transition: background-color .15s ease, border-color .15s ease;
+}
+.cm-editor .momark-wys-task:hover { border-color: var(--momark-primary); }
+.cm-editor .momark-wys-task:checked {
+  border-color: var(--momark-primary);
+  background-color: var(--momark-primary);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.6 8.4l3 3 5.8-6.6' fill='none' stroke='%23fff' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-size: 12px 12px;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+.cm-editor .momark-wys-hr { display: inline-block; width: 100%; height: 1px; margin: 25.6px 0; background: var(--momark-line); vertical-align: middle; }
+.cm-editor .momark-wys-img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 25.6px auto;
+  border-radius: 9px;
+  box-shadow: 0 10px 30px -18px rgba(15, 23, 42, .45);
+}
+.cm-editor .momark-wys-math { font-size: 1.02em; }
+.cm-editor .momark-wys-math--block { display: block; margin: 27.2px 0; padding: .2em 0; text-align: center; overflow-x: auto; overflow-y: hidden; }
+.cm-editor .momark-wys-math .katex-display { margin: 0; }
+.cm-editor .momark-wys-table-wrap { margin: 25.6px 0; overflow-x: auto; }
+.cm-editor .momark-wys-table {
+  border-collapse: collapse;
+  border: 1px solid var(--momark-line);
+  border-radius: 9px;
+  font-size: 15px;
+  width: max-content;
+  max-width: 100%;
+}
+.cm-editor .momark-wys-table th,
+.cm-editor .momark-wys-table td {
+  padding: 9.9px 16px;
+  border-bottom: 1px solid var(--momark-line);
+  white-space: nowrap;
+}
+.cm-editor .momark-wys-table thead th {
+  background: color-mix(in oklch, var(--momark-primary) 9%, transparent);
+  font-weight: 650;
+  text-align: left;
+}
+.cm-editor .momark-wys-table tbody tr:nth-child(even) { background: color-mix(in oklch, var(--momark-text) 3%, transparent); }
+.cm-editor .momark-wys-table tbody tr:last-child td { border-bottom: 0; }
+
+
 /* 分屏时收紧分隔条两侧的留白，正文更贴近中间分隔条 */
 .momark-window.mode-split .cm-scroller { padding-right: 4px; }
 .momark-window.mode-split .cm-content { padding-right: 6px; }
@@ -1294,6 +1469,13 @@
   text-align: center;
 }
 .momark-editor-shell .cm-activeLine { background: var(--momark-hover); }
+/* 所见模式：标题行的上边距留白会被当前行高亮铺成大灰块，标题行直接取消该高亮（预览里也没有） */
+.momark-window.mode-wysiwyg .cm-line.momark-wys-h1.cm-activeLine,
+.momark-window.mode-wysiwyg .cm-line.momark-wys-h2.cm-activeLine,
+.momark-window.mode-wysiwyg .cm-line.momark-wys-h3.cm-activeLine,
+.momark-window.mode-wysiwyg .cm-line.momark-wys-h4.cm-activeLine,
+.momark-window.mode-wysiwyg .cm-line.momark-wys-h5.cm-activeLine,
+.momark-window.mode-wysiwyg .cm-line.momark-wys-h6.cm-activeLine { background: transparent; }
 /* 有选区时关闭当前行底色，避免双击选中一行后下一行也被看成激活 */
 .momark-editor-shell .cm-editor.has-selection .cm-activeLine { background: transparent; }
 .momark-editor-shell .cm-activeLineGutter { background: transparent; color: var(--momark-text-dim); }
@@ -1498,6 +1680,7 @@
   .momark-pane--editor .cm-editor { --momark-cm-fs: 13px; }
   .momark-pane--editor .cm-scroller { font-size: 13px; }
   .momark-window.mode-edit .cm-content { padding-right: 10px; }
+  .momark-window.mode-wysiwyg .cm-content { padding-right: 10px; }
 
   .momark-statusbar {
     height: 30px;

@@ -4,7 +4,7 @@ export interface MomarkDocument {
   content: string
 }
 
-export type MomarkViewMode = 'edit' | 'split' | 'preview'
+export type MomarkViewMode = 'edit' | 'wysiwyg' | 'split' | 'preview'
 
 /** 图片上传适配器：返回可写入 Markdown 的 URL（http / data URL） */
 export type MomarkUploadHandler = (file: File) => Promise<string> | string

@@ -1,0 +1,707 @@
+/**
+ * 所见即所得（所见模式）：基于 CodeMirror 装饰层把 Markdown 直接渲染成成品排版。
+ * 输入方式不变（仍旧敲 Markdown 源码），语法一旦成立立即呈现渲染效果——
+ * 观感与输入节奏对齐 Arya（Vditor WYSIWYG），但不引入 Vditor（momark 有自定义语法）。
+ *
+ * 机制约束：
+ * - 跨行 replace / block 装饰只能由 StateField 经 facet 直接提供（ViewPlugin 会抛错），
+ *   因此表格、多行公式全部走 StateField。
+ * - 光标进入图片 / 链接 / 表格 / 公式范围时回显源码便于编辑；移开后重新渲染。
+ * - 语法记号（**、#、>、`）始终隐藏，光标可在其间自由穿行输入。
+ */
+import { Decoration, EditorView, WidgetType, type DecorationSet } from '@codemirror/view'
+import { ensureSyntaxTree, syntaxTree } from '@codemirror/language'
+import {
+  EditorState,
+  RangeSet,
+  StateField,
+  type Extension,
+  type Range,
+  type Text
+} from '@codemirror/state'
+import type { SyntaxNodeRef } from '@lezer/common'
+import katex from 'katex'
+
+/* ---------- 组件 ---------- */
+
+/** 无序列表圆点（替代 - / * / + 记号，颜色随预览 marker 走主题色） */
+class BulletWidget extends WidgetType {
+  eq() {
+    return true
+  }
+  toDOM() {
+    const dot = document.createElement('span')
+    dot.className = 'momark-wys-bullet'
+    dot.textContent = '•'
+    return dot
+  }
+}
+
+/** 有序列表序号（保留原文数字，仅上预览的 marker 颜色） */
+class NumWidget extends WidgetType {
+  constructor(readonly label: string) {
+    super()
+  }
+  eq(other: NumWidget) {
+    return other.label === this.label
+  }
+  toDOM() {
+    const span = document.createElement('span')
+    span.className = 'momark-wys-num'
+    span.textContent = this.label
+    return span
+  }
+}
+
+/** 代码块语言标签（预览是右上角小字） */
+class LangWidget extends WidgetType {
+  constructor(readonly lang: string) {
+    super()
+  }
+  eq(other: LangWidget) {
+    return other.lang === this.lang
+  }
+  toDOM() {
+    const span = document.createElement('span')
+    span.className = 'momark-wys-lang'
+    span.textContent = this.lang
+    return span
+  }
+}
+
+/** 任务清单复选框：点击切换 [ ] / [x] */
+class TaskWidget extends WidgetType {
+  constructor(
+    readonly checked: boolean,
+    readonly from: number
+  ) {
+    super()
+  }
+  eq(other: TaskWidget) {
+    return other.checked === this.checked && other.from === this.from
+  }
+  toDOM(view: EditorView) {
+    const box = document.createElement('input')
+    box.type = 'checkbox'
+    box.className = 'momark-wys-task'
+    box.checked = this.checked
+    box.setAttribute('aria-label', '任务状态')
+    // 阻止 CodeMirror 把按下当作移动光标，点击仅用于切换状态
+    box.addEventListener('mousedown', (e) => e.preventDefault())
+    box.addEventListener('click', (e) => {
+      e.preventDefault()
+      view.dispatch({
+        changes: { from: this.from, to: this.from + 3, insert: this.checked ? '[ ]' : '[x]' }
+      })
+    })
+    return box
+  }
+}
+
+class ImageWidget extends WidgetType {
+  constructor(
+    readonly src: string,
+    readonly alt: string
+  ) {
+    super()
+  }
+  eq(other: ImageWidget) {
+    return other.src === this.src && other.alt === this.alt
+  }
+  toDOM() {
+    const img = document.createElement('img')
+    img.className = 'momark-wys-img'
+    img.src = this.src
+    img.alt = this.alt
+    img.title = this.alt
+    img.draggable = false
+    return img
+  }
+}
+
+class HrWidget extends WidgetType {
+  eq() {
+    return true
+  }
+  toDOM() {
+    const hr = document.createElement('span')
+    hr.className = 'momark-wys-hr'
+    hr.setAttribute('aria-hidden', 'true')
+    return hr
+  }
+}
+
+class MathWidget extends WidgetType {
+  constructor(
+    readonly tex: string,
+    readonly display: boolean
+  ) {
+    super()
+  }
+  eq(other: MathWidget) {
+    return other.tex === this.tex && other.display === this.display
+  }
+  toDOM() {
+    const span = document.createElement('span')
+    span.className = this.display ? 'momark-wys-math momark-wys-math--block' : 'momark-wys-math'
+    try {
+      span.innerHTML = katex.renderToString(this.tex, {
+        throwOnError: false,
+        displayMode: this.display
+      })
+    } catch {
+      span.textContent = this.tex
+    }
+    return span
+  }
+}
+
+interface TableData {
+  header: string[]
+  rows: string[][]
+  aligns: string[]
+}
+
+class TableWidget extends WidgetType {
+  constructor(readonly data: TableData) {
+    super()
+  }
+  eq(other: TableWidget) {
+    return JSON.stringify(other.data) === JSON.stringify(this.data)
+  }
+  toDOM() {
+    const wrap = document.createElement('div')
+    wrap.className = 'momark-wys-table-wrap'
+    const table = document.createElement('table')
+    table.className = 'momark-wys-table'
+    const thead = document.createElement('thead')
+    const headRow = document.createElement('tr')
+    this.data.header.forEach((cell, i) => {
+      const th = document.createElement('th')
+      th.textContent = cell
+      if (this.data.aligns[i]) th.style.textAlign = this.data.aligns[i]
+      headRow.appendChild(th)
+    })
+    thead.appendChild(headRow)
+    const tbody = document.createElement('tbody')
+    for (const row of this.data.rows) {
+      const tr = document.createElement('tr')
+      this.data.header.forEach((_, i) => {
+        const td = document.createElement('td')
+        td.textContent = row[i] ?? ''
+        if (this.data.aligns[i]) td.style.textAlign = this.data.aligns[i]
+        tr.appendChild(td)
+      })
+      tbody.appendChild(tr)
+    }
+    table.appendChild(thead)
+    table.appendChild(tbody)
+    wrap.appendChild(table)
+    return wrap
+  }
+}
+
+/* ---------- 装饰构建 ---------- */
+
+/** 选区压在范围内时回显源码（与 Obsidian/Arya 的「点进去编辑源码」一致） */
+function selOverlaps(state: EditorState, from: number, to: number): boolean {
+  return state.selection.ranges.some((r) => r.from <= to && r.to >= from)
+}
+
+/** 隐藏语法记号；eatSpaces 时连同其后的空白一起吃掉，让正文顶到行首 */
+function hideMark(node: SyntaxNodeRef, doc: Text, ranges: Range<Decoration>[], eatSpaces: boolean): void {
+  let end = node.to
+  if (eatSpaces) {
+    const line = doc.lineAt(node.from)
+    while (end < line.to && /\s/.test(line.text[end - line.from])) end++
+  }
+  ranges.push(Decoration.replace({}).range(node.from, end))
+}
+
+/** 给多行范围逐行加行装饰 */
+function addLineClass(from: number, to: number, cls: string, doc: Text, ranges: Range<Decoration>[]): void {
+  for (let pos = from; pos <= to; ) {
+    const line = doc.lineAt(pos)
+    ranges.push(Decoration.line({ class: cls }).range(line.from))
+    if (line.to >= to) break
+    pos = line.to + 1
+  }
+}
+
+/** 预览调色板（与 aemeath.css 的 .momark-hl-* 一致） */
+const HL_PALETTE: Record<string, string> = {
+  yellow: 'rgba(255, 214, 0, 0.38)',
+  green: 'rgba(82, 196, 26, 0.26)',
+  blue: 'rgba(64, 150, 255, 0.26)',
+  pink: 'rgba(255, 105, 180, 0.26)',
+  purple: 'rgba(146, 84, 222, 0.24)',
+  orange: 'rgba(255, 140, 0, 0.28)',
+  gray: 'rgba(140, 140, 140, 0.24)'
+}
+const HEX_COLOR_RE = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i
+
+/** 解析 =={fs:32 fg:#ee675c bg:#fff align:center}…== 规格；返回 null 表示非法（整体不消费，与 core 一致） */
+function parseHlSpec(spec: string): {
+  style: string
+  palette: string
+  fgMode: boolean
+  fsMode: boolean
+  align: string
+} | null {
+  const parts = spec.trim().split(/[\s,]+/).filter(Boolean)
+  if (!parts.length) return null
+  let style = ''
+  let palette = ''
+  let fgMode = false
+  let fsMode = false
+  let align = ''
+  for (const part of parts) {
+    const divider = part.indexOf(':')
+    const kind = divider > 0 ? part.slice(0, divider) : ''
+    const value = divider > 0 ? part.slice(divider + 1) : part
+    if (kind === 'fs' && /^\d{1,3}(px)?$/.test(value)) {
+      style += `font-size:${Number.parseInt(value, 10)}px;`
+      fsMode = true
+    } else if (kind === 'align' && /^(left|center|right)$/.test(value)) {
+      align = value
+    } else if (kind === 'fg' && HEX_COLOR_RE.test(value)) {
+      style += `color:${value};`
+      fgMode = true
+    } else if ((kind === 'bg' || !divider) && HEX_COLOR_RE.test(value)) {
+      // 裸色值按背景色处理（兼容旧语法）
+      style += `background-color:${value};`
+    } else if (!divider && HL_PALETTE[value]) {
+      palette = value
+    } else {
+      return null
+    }
+  }
+  return { style, palette, fgMode, fsMode, align }
+}
+
+/** 块级占位：在行与行之间插入预览的块间距（margin 语义，行盒本身贴住文字） */
+class SpacerWidget extends WidgetType {
+  constructor(readonly height: number) {
+    super()
+  }
+  eq(other: SpacerWidget) {
+    return other.height === this.height
+  }
+  toDOM() {
+    const div = document.createElement('div')
+    div.className = 'momark-wys-spacer'
+    div.style.height = `${this.height}px`
+    return div
+  }
+}
+
+/** 标题前后的段间距（预览 margin 与段落 1.05em 塌陷合并后的值）：[前, 后] */
+const HEADING_SPACERS: Record<number, [number, number]> = {
+  1: [57.8, 21.3],
+  2: [45.6, 16.8],
+  3: [38, 16.8],
+  4: [32.8, 16.8],
+  5: [30.4, 16.8],
+  6: [30.4, 16.8]
+}
+
+function parsePipeTable(text: string): TableData | null {  const lines = text.split('\n').filter((l) => l.trim().length > 0)
+  if (lines.length < 2) return null
+  const splitRow = (l: string): string[] =>
+    l
+      .trim()
+      .replace(/^\|/, '')
+      .replace(/\|$/, '')
+      .split('|')
+      .map((c) => c.trim())
+  const header = splitRow(lines[0])
+  const aligns = splitRow(lines[1]).map((c) => {
+    const left = c.startsWith(':')
+    const right = c.endsWith(':')
+    return left && right ? 'center' : left ? 'left' : right ? 'right' : ''
+  })
+  const rows = lines.slice(2).map(splitRow)
+  return { header, rows, aligns }
+}
+
+function buildDecorations(state: EditorState): DecorationSet {
+  const doc = state.doc
+  if (!doc.length) return Decoration.none
+  const ranges: Range<Decoration>[] = []
+  const tree = ensureSyntaxTree(state, doc.length, 120) ?? syntaxTree(state)
+  const to = Math.min(tree.length, doc.length)
+
+  interface CodeRange {
+    from: number
+    to: number
+  }
+  const codeRanges: CodeRange[] = []
+
+  tree.iterate({
+    from: 0,
+    to,
+    enter(node) {
+      const name = node.name
+
+      if (name === 'FencedCode') {
+        codeRanges.push({ from: node.from, to: node.to })
+        // 首尾行单独标类：首行承载语言标签与顶部内边距，尾行收底
+        const first = doc.lineAt(node.from).number
+        const last = doc.lineAt(node.to).number
+        for (let i = first; i <= last; i++) {
+          const line = doc.line(i)
+          const extra = i === first ? ' momark-wys-code-first' : i === last ? ' momark-wys-code-last' : ''
+          ranges.push(Decoration.line({ class: `momark-wys-code${extra}` }).range(line.from))
+        }
+        // pre 的 1.6em 外边距走行间占位
+        const firstLine = doc.line(first)
+        const lastLine = doc.line(last)
+        if (first > 1) {
+          ranges.push(
+            Decoration.replace({ widget: new SpacerWidget(25.6), block: true }).range(firstLine.from)
+          )
+        }
+        if (last < doc.lines) {
+          ranges.push(
+            Decoration.replace({ widget: new SpacerWidget(25.6), block: true }).range(doc.line(last + 1).from)
+          )
+        }
+        return
+      }
+      if (name === 'CodeInfo') {
+        const lang = state.sliceDoc(node.from, node.to)
+        ranges.push(Decoration.replace({ widget: new LangWidget(lang) }).range(node.from, node.to))
+        return
+      }
+      if (name === 'CodeMark') {
+        // 围栏 ``` 与行内反引号统一隐藏
+        hideMark(node, doc, ranges, false)
+        return
+      }
+      if (name.startsWith('ATXHeading')) {
+        const level = Math.min(Math.max(Number(name.slice(-1)) || 1, 1), 6)
+        const line = doc.lineAt(node.from)
+        addLineClass(node.from, node.to, `momark-wys-h${level}`, doc, ranges)
+        // 段间距插在行外（与预览 margin 一致），行盒只包住文字
+        const [before, after] = HEADING_SPACERS[level]
+        if (line.number > 1) {
+          ranges.push(
+            Decoration.replace({ widget: new SpacerWidget(before), block: true }).range(line.from)
+          )
+        }
+        if (line.number < doc.lines) {
+          const next = doc.line(line.number + 1)
+          ranges.push(
+            Decoration.replace({ widget: new SpacerWidget(after), block: true }).range(next.from)
+          )
+        }
+        return
+      }
+      if (name === 'HeaderMark') {
+        // 仅隐藏 ATX 的 # 记号（Setext 下划线不动）
+        const parent = node.node.parent
+        if (parent && /^ATXHeading/.test(parent.name)) hideMark(node, doc, ranges, true)
+        return
+      }
+      if (name === 'Blockquote') {
+        const firstL = doc.lineAt(node.from)
+        const lastL = doc.lineAt(node.to)
+        for (let i = firstL.number; i <= lastL.number; i++) {
+          const line = doc.line(i)
+          const extra = i === firstL.number ? ' momark-wys-quote-first' : i === lastL.number ? ' momark-wys-quote-last' : ''
+          ranges.push(Decoration.line({ class: `momark-wys-quote${extra}` }).range(line.from))
+        }
+        // 引用块的 1.4em 外边距走行间占位
+        if (firstL.number > 1) {
+          ranges.push(
+            Decoration.replace({ widget: new SpacerWidget(22.4), block: true }).range(firstL.from)
+          )
+        }
+        if (lastL.number < doc.lines) {
+          const next = doc.line(lastL.number + 1)
+          ranges.push(
+            Decoration.replace({ widget: new SpacerWidget(22.4), block: true }).range(next.from)
+          )
+        }
+        return
+      }
+      if (name === 'QuoteMark') {
+        hideMark(node, doc, ranges, true)
+        return
+      }
+      if (name === 'ListMark') {
+        // 预览的列表缩进按嵌套层级走（每层 1.5em）
+        const li = node.node.parent
+        const listType = li?.parent?.name
+        const line = doc.lineAt(node.from)
+        let depth = 0
+        for (let p = li?.parent; p; p = p.parent) {
+          if (p.name === 'BulletList' || p.name === 'OrderedList') depth++
+        }
+        if (depth > 1) {
+          ranges.push(Decoration.line({ class: `momark-wys-li${Math.min(depth, 3)}` }).range(line.from))
+        }
+        const eatSpace = (): number => {
+          let end = node.to
+          while (end < line.to && /\s/.test(line.text[end - line.from])) end++
+          return end
+        }
+        if (listType === 'BulletList') {
+          if (li.getChild('TaskMarker')) {
+            // 任务清单在预览里没有项目符号，记号整体隐藏
+            ranges.push(Decoration.replace({}).range(node.from, eatSpace()))
+          } else {
+            ranges.push(Decoration.replace({ widget: new BulletWidget() }).range(node.from, node.to))
+          }
+        } else if (listType === 'OrderedList') {
+          ranges.push(
+            Decoration.replace({ widget: new NumWidget(state.sliceDoc(node.from, node.to)) }).range(
+              node.from,
+              node.to
+            )
+          )
+        }
+        return
+      }
+      if (name === 'TaskMarker') {
+        if (!selOverlaps(state, node.from, node.to)) {
+          const checked = state.sliceDoc(node.from, node.to).includes('x')
+          ranges.push(Decoration.replace({ widget: new TaskWidget(checked, node.from) }).range(node.from, node.to))
+        }
+        return
+      }
+      if (name === 'StrongEmphasis') {
+        ranges.push(Decoration.mark({ class: 'momark-wys-strong' }).range(node.from, node.to))
+        return
+      }
+      if (name === 'Emphasis') {
+        ranges.push(Decoration.mark({ class: 'momark-wys-em' }).range(node.from, node.to))
+        return
+      }
+      if (name === 'Strikethrough') {
+        ranges.push(Decoration.mark({ class: 'momark-wys-strike' }).range(node.from, node.to))
+        return
+      }
+      if (name === 'InlineCode') {
+        ranges.push(Decoration.mark({ class: 'momark-wys-code-inline' }).range(node.from, node.to))
+        return
+      }
+      if (name === 'Link') {
+        // 光标在链接内：回显源码方便改 URL
+        if (!selOverlaps(state, node.from, node.to)) {
+          ranges.push(Decoration.mark({ class: 'momark-wys-link' }).range(node.from, node.to))
+        }
+        return
+      }
+      if (name === 'URL') {
+        const parent = node.node.parent
+        if (parent?.name === 'Link') {
+          ranges.push(Decoration.replace({}).range(node.from, node.to))
+          return false
+        }
+        return
+      }
+      if (name === 'Autolink') {
+        ranges.push(Decoration.mark({ class: 'momark-wys-link' }).range(node.from, node.to))
+        return
+      }
+      if (name === 'Image') {
+        if (!selOverlaps(state, node.from, node.to)) {
+          const text = state.sliceDoc(node.from, node.to)
+          const m = /^!\[([^\]]*)\]\(\s*<?([^)>]+?)>?(?:\s+"[^"]*")?\s*\)/.exec(text)
+          if (m) {
+            ranges.push(
+              Decoration.replace({ widget: new ImageWidget(m[2], m[1]) }).range(node.from, node.to)
+            )
+          }
+        }
+        return false
+      }
+      if (name === 'HorizontalRule') {
+        if (!selOverlaps(state, node.from, node.to)) {
+          ranges.push(Decoration.replace({ widget: new HrWidget() }).range(node.from, node.to))
+        }
+        return false
+      }
+      if (name === 'Table') {
+        if (!selOverlaps(state, node.from, node.to)) {
+          const data = parsePipeTable(state.sliceDoc(node.from, node.to))
+          if (data) {
+            const startLine = doc.lineAt(node.from)
+            const endLine = doc.lineAt(node.to)
+            ranges.push(
+              Decoration.replace({ widget: new TableWidget(data), block: true }).range(
+                startLine.from,
+                endLine.to
+              )
+            )
+          }
+        }
+        return false
+      }
+      if (name === 'Escape') {
+        ranges.push(Decoration.replace({}).range(node.from, node.from + 1))
+        return false
+      }
+      if (/^(Emphasis|Strikethrough|Link|Image)Mark$/.test(name)) {
+        hideMark(node, doc, ranges, false)
+        return
+      }
+      if (name === 'Superscript' || name === 'Subscript') {
+        ranges.push(Decoration.mark({ class: name === 'Superscript' ? 'momark-wys-sup' : 'momark-wys-sub' }).range(node.from, node.to))
+        return
+      }
+      if (name === 'SuperscriptMark' || name === 'SubscriptMark') {
+        hideMark(node, doc, ranges, false)
+        return
+      }
+    }
+  })
+
+  const inCode = (pos: number): boolean => codeRanges.some((r) => pos >= r.from && pos < r.to)
+
+  // 未闭合围栏兜底：敲 ``` 的当下立即进入代码观感（lezer 要等闭合才给出节点）
+  let fenceOpen = false
+  for (let i = 1; i <= doc.lines; i++) {
+    const line = doc.line(i)
+    const m = /^\s{0,3}(```+|~~~+)/.exec(line.text)
+    if (!m) continue
+    if (!fenceOpen && !codeRanges.some((r) => r.from <= line.from && r.to >= line.to)) {
+      codeRanges.push({ from: line.from, to: doc.length })
+      addLineClass(line.from, doc.length, 'momark-wys-code', doc, ranges)
+      ranges.push(Decoration.replace({}).range(line.from + m.index, line.from + m.index + m[0].length))
+    }
+    fenceOpen = !fenceOpen
+  }
+
+  // 数学公式（momark 自定义语法，lezer 不解析）：块级 $$...$$ 与行内 $...$
+  interface MathBlock {
+    from: number
+    to: number
+  }
+  const mathBlocks: MathBlock[] = []
+  const inMath = (pos: number): boolean => mathBlocks.some((b) => pos >= b.from && pos <= b.to)
+
+  for (let i = 1; i <= doc.lines; i++) {
+    const line = doc.line(i)
+    if (inCode(line.from) || inMath(line.from)) continue
+    const idx = line.text.indexOf('$$')
+    if (idx === -1) continue
+    const close = line.text.indexOf('$$', idx + 2)
+    if (close !== -1) {
+      // 单行块级公式
+      const tex = line.text.slice(idx + 2, close)
+      const from = line.from + idx
+      const to = line.from + close + 2
+      if (tex.trim() && !selOverlaps(state, from, to)) {
+        ranges.push(Decoration.replace({ widget: new MathWidget(tex, true) }).range(from, to))
+      }
+      mathBlocks.push({ from: line.from, to: line.to })
+      continue
+    }
+    // 多行块级：向后找闭合 $$
+    let j = i + 1
+    while (j <= doc.lines && !doc.line(j).text.includes('$$')) j++
+    if (j > doc.lines) continue
+    const endLine = doc.line(j)
+    const endIdx = endLine.text.indexOf('$$')
+    const tex = doc.sliceString(line.from + idx + 2, endLine.from + endIdx)
+    if (tex.trim() && !selOverlaps(state, line.from, endLine.to)) {
+      ranges.push(
+        Decoration.replace({ widget: new MathWidget(tex, true), block: true }).range(
+          line.from,
+          endLine.to
+        )
+      )
+    }
+    mathBlocks.push({ from: line.from, to: endLine.to })
+    i = j
+  }
+
+  for (let i = 1; i <= doc.lines; i++) {
+    const line = doc.line(i)
+    if (inCode(line.from) || inMath(line.from)) continue
+    const text = line.text
+    if (!text.includes('$') || text.includes('$$')) continue
+    const re = /\$([^$\n]+?)\$/g
+    let m: RegExpExecArray | null
+    while ((m = re.exec(text))) {
+      if (m.index > 0 && text[m.index - 1] === '\\') continue
+      const tex = m[1]
+      // 排除首尾空白的伪公式与 $5 … $10 这类金额误判
+      if (/^\s/.test(tex) || /\s$/.test(tex)) continue
+      const prev = m.index > 0 ? text[m.index - 1] : ''
+      const next = text[m.index + m[0].length] ?? ''
+      if (/\d/.test(prev) && /\d/.test(next)) continue
+      const from = line.from + m.index
+      const to = from + m[0].length
+      if (selOverlaps(state, from, to)) continue
+      ranges.push(Decoration.replace({ widget: new MathWidget(tex, false) }).range(from, to))
+    }
+  }
+
+  // ==高亮== 与 =={规格}高亮==（momark 自定义语法，lezer 不解析）。
+  // 规格解析规则与 core 的 setupHighlightColors 完全一致，非法规格整体不消费。
+  for (let i = 1; i <= doc.lines; i++) {
+    const line = doc.line(i)
+    if (inCode(line.from) || inMath(line.from)) continue
+    const text = line.text
+    if (!text.includes('==')) continue
+    const re = /==([^=\n]+)==/g
+    let m: RegExpExecArray | null
+    while ((m = re.exec(text))) {
+      const from = line.from + m.index
+      const to = from + m[0].length
+      if (selOverlaps(state, from, to)) continue
+      const inner = m[1]
+      const specMatch = /^\{([^}]+)\}/.exec(inner)
+      const contentStart = from + 2 + (specMatch?.[0].length ?? 0)
+      if (
+        specMatch &&
+        contentStart < to - 2 &&
+        inner.slice(specMatch[0].length).trim() &&
+        parseHlSpec(specMatch[1])
+      ) {
+        const spec = parseHlSpec(specMatch[1])!
+        const classes = ['momark-wys-hl']
+        if (spec.palette) classes.push(`momark-wys-hl-${spec.palette}`)
+        if (spec.fgMode) classes.push('momark-wys-hl--fg')
+        if (spec.fsMode) classes.push('momark-wys-hl-fs')
+        ranges.push(
+          Decoration.mark({
+            class: classes.join(' '),
+            attributes: spec.style ? { style: spec.style } : undefined
+          }).range(contentStart, to - 2)
+        )
+        // =={规格} 与 == 记号隐藏
+        ranges.push(Decoration.replace({}).range(from, contentStart))
+        ranges.push(Decoration.replace({}).range(to - 2, to))
+        if (spec.align) {
+          // align 规格由段落承接（与 core 的 setupAlignSpec 一致）
+          ranges.push(Decoration.line({ class: `momark-wys-align-${spec.align}` }).range(line.from))
+        }
+        continue
+      }
+      ranges.push(Decoration.mark({ class: 'momark-wys-hl' }).range(from + 2, to - 2))
+      ranges.push(Decoration.replace({}).range(from, from + 2))
+      ranges.push(Decoration.replace({}).range(to - 2, to))
+    }
+  }
+
+  return RangeSet.of(ranges, true)
+}
+
+/**
+ * 所见即所得装饰集：文档或选区变化时重建。
+ * 由 StateField 经 facet 直接提供——这是跨行 replace / block 装饰的唯一合法通道
+ * （ViewPlugin 与 compute 函数式提供会被 CodeMirror 拒绝）。
+ */
+export const wysiwyg: Extension = StateField.define<DecorationSet>({
+  create: (state) => buildDecorations(state),
+  update(value, tr) {
+    // reconfigured：compartment 切换（模式开关/解析器换 GFM）时树会变，必须重建
+    if (!tr.docChanged && !tr.selection && !tr.reconfigured) return value
+    return buildDecorations(tr.state)
+  },
+  provide: (f) => EditorView.decorations.from(f)
+})
