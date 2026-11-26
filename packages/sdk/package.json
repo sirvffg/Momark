@@ -1,0 +1,15 @@
+{
+  "name": "@momark/sdk",
+  "version": "0.1.0",
+  "private": false,
+  "type": "module",
+  "main": "./dist/momark.js",
+  "scripts": {
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@momark/core": "0.1.0",
+    "@momark/theme": "0.1.0",
+    "katex": "^0.16.11"
+  }
+}

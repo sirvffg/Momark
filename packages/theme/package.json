@@ -1,0 +1,12 @@
+{
+  "name": "@momark/theme",
+  "version": "0.1.0",
+  "private": false,
+  "exports": {
+    "./aemeath.css": "./src/aemeath.css",
+    "./momark.css": "./src/momark.css"
+  },
+  "files": [
+    "src"
+  ]
+}

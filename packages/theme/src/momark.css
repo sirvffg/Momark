@@ -1,0 +1,1609 @@
+/* ==========================================================================
+   Momark · 编辑器主题
+   窗口化书写、三级毛玻璃面板、1px 描边、衬线标题
+   ========================================================================== */
+
+:root {
+  color-scheme: light;
+  --momark-bg: #d7dbe3;
+  --momark-wallpaper: linear-gradient(140deg, #dfe4ec 0%, #cdd5e2 45%, #e7e2dc 100%);
+  --momark-wallpaper-brightness: 1;
+  --momark-wallpaper-blur: 0px;
+  --momark-wallpaper-saturate: 1;
+  --momark-wallpaper-dim: .08;
+  --momark-panel-1: rgba(248, 249, 252, 0.68);
+  --momark-panel-2: rgba(243, 245, 249, 0.8);
+  --momark-panel-3: rgba(255, 255, 255, 0.9);
+  --momark-panel-solid: #ffffff;
+  --momark-border: rgba(24, 28, 38, 0.1);
+  --momark-border-strong: rgba(24, 28, 38, 0.16);
+  --momark-text: #24262c;
+  --momark-text-dim: #70737e;
+  --momark-text-faint: #9598a3;
+  --momark-accent: oklch(0.6 0.12 235);
+  --momark-accent-soft: oklch(0.94 0.03 235);
+  --momark-hover: rgba(24, 28, 38, 0.05);
+  --momark-shadow: 0 32px 80px -28px rgba(20, 26, 42, 0.48);
+  --momark-window-border: rgba(24, 28, 38, 0.2);
+  --momark-window-border-active: rgba(24, 28, 38, 0.28);
+  --momark-window-shadow:
+    0 0 0 1px rgba(24, 28, 38, 0.06),
+    0 1px 2px rgba(20, 26, 42, 0.08),
+    0 24px 60px -28px rgba(20, 26, 42, 0.46);
+  --momark-radius: 13px;
+  --momark-blur: 24px;
+  --momark-sans: "PingFang SC", "HarmonyOS Sans SC", "Source Han Sans SC", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --momark-serif: "Songti SC", "Noto Serif SC", "Source Han Serif SC", Georgia, serif;
+  --momark-mono: "JetBrains Mono", "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --momark-bg: #101216;
+  --momark-wallpaper: linear-gradient(140deg, #1b2029 0%, #12161c 50%, #221d1a 100%);
+  --momark-wallpaper-dim: .35;
+  --momark-panel-1: rgba(28, 31, 37, 0.66);
+  --momark-panel-2: rgba(32, 35, 42, 0.78);
+  --momark-panel-3: rgba(38, 42, 49, 0.9);
+  --momark-panel-solid: #262a31;
+  --momark-border: rgba(255, 255, 255, 0.08);
+  --momark-border-strong: rgba(255, 255, 255, 0.14);
+  --momark-text: #e7e9ee;
+  --momark-text-dim: #9ba0ac;
+  --momark-text-faint: #71767f;
+  --momark-accent: oklch(0.78 0.1 235);
+  --momark-accent-soft: oklch(0.3 0.04 235);
+  --momark-hover: rgba(255, 255, 255, 0.06);
+  --momark-shadow: 0 34px 90px -24px rgba(0, 0, 0, 0.75);
+  --momark-window-border: rgba(255, 255, 255, 0.16);
+  --momark-window-border-active: rgba(255, 255, 255, 0.24);
+  --momark-window-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.05),
+    0 2px 8px rgba(0, 0, 0, 0.38),
+    0 30px 80px -26px rgba(0, 0, 0, 0.75);
+}
+
+/* ---------- 外壳 ---------- */
+
+.momark-editor-shell {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 620px;
+  overflow: hidden;
+  border-radius: 18px;
+  background: var(--momark-bg);
+  color: var(--momark-text);
+  font-family: var(--momark-sans);
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
+}
+
+.momark-editor-wallpaper {
+  position: absolute;
+  inset: 0;
+  background-image: var(--momark-wallpaper);
+  background-size: cover;
+  background-position: center;
+  filter: brightness(var(--momark-wallpaper-brightness)) blur(var(--momark-wallpaper-blur)) saturate(var(--momark-wallpaper-saturate));
+  transform: scale(1.04);
+}
+
+.momark-editor-wallpaper::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgba(10, 14, 22, var(--momark-wallpaper-dim));
+}
+
+.momark-editor-shell > * { position: relative; }
+
+/* 单文稿模式：隐藏窗口红黄绿、分离预览和八向缩放手柄 */
+.momark-editor-single .momark-traffic,
+.momark-editor-single .momark-window__detach,
+.momark-editor-single .momark-resize {
+  display: none;
+}
+
+/* ---------- 主体 ---------- */
+
+.momark-editor-body {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* ---------- 文稿标签 ---------- */
+
+.momark-docbar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.momark-docbar::-webkit-scrollbar { display: none; }
+
+.momark-doc-chip {
+  flex: 0 0 auto;
+  max-width: 156px;
+  padding: 3px 11px;
+  overflow: hidden;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--momark-text-dim);
+  font: inherit;
+  font-size: 11.5px;
+  line-height: 1.5;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.momark-doc-chip:hover {
+  border-color: var(--momark-border);
+  color: var(--momark-text);
+}
+.momark-doc-chip.is-active {
+  border-color: var(--momark-border-strong);
+  background: var(--momark-panel-3);
+  color: var(--momark-text);
+}
+.momark-doc-chip.is-closed { opacity: .48; }
+.momark-doc-chip--add {
+  padding: 2px 10px;
+  font-size: 14px;
+  line-height: 1.3;
+}
+
+/* ---------- 画布与窗口 ---------- */
+
+.momark-canvas {
+  position: relative;
+  display: block;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  padding: 20px 22px;
+  overflow: hidden;
+}
+
+.momark-window {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--momark-window-border);
+  border-radius: 16px;
+  background: var(--momark-panel-3);
+  box-shadow: var(--momark-window-shadow);
+  backdrop-filter: blur(calc(var(--momark-blur) + 6px)) saturate(150%);
+  -webkit-backdrop-filter: blur(calc(var(--momark-blur) + 6px)) saturate(150%);
+  will-change: transform;
+}
+
+.momark-window.is-active {
+  box-shadow: var(--momark-window-shadow);
+  border-color: var(--momark-window-border-active);
+}
+
+.momark-window.is-maximized {
+  border-radius: 18px;
+}
+
+.momark-window.is-minimized { min-height: 40px; }
+
+.momark-window.is-minimized .momark-window__body,
+.momark-window.is-minimized .momark-statusbar,
+.momark-window.is-minimized .momark-resize { display: none; }
+
+.momark-window__bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 0 0 auto;
+  height: 40px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--momark-border);
+  background: var(--momark-panel-2);
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+.momark-window.is-minimized .momark-window__bar { border-bottom: 0; }
+.momark-window__bar:active { cursor: grabbing; }
+
+/* ---------- 格式工具条 ---------- */
+
+.momark-toolbar {
+  position: relative;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  flex: 0 0 auto;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--momark-border);
+  background: var(--momark-panel-2);
+}
+.momark-window.is-minimized .momark-toolbar { display: none; }
+
+.momark-toolbar__row {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.momark-toolbar__row::-webkit-scrollbar { display: none; }
+/* 悬浮滚动条：贴底覆盖在工具条内边距上，不占高度；left/width 由 JS 按固定组计算 */
+.momark-toolbar__scroll {
+  position: absolute;
+  bottom: 1px;
+  left: 0;
+  height: 4px;
+  opacity: 0.6;
+  transition: opacity 0.18s ease;
+  pointer-events: none;
+}
+.momark-toolbar:hover .momark-toolbar__scroll { opacity: 1; }
+.momark-toolbar__scroll-thumb {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  min-width: 36px;
+  border-radius: 999px;
+  background: color-mix(in oklch, var(--momark-text-faint) 55%, transparent);
+  cursor: grab;
+  pointer-events: auto;
+  will-change: transform;
+}
+.momark-toolbar__scroll-thumb:hover {
+  background: color-mix(in oklch, var(--momark-text-faint) 78%, transparent);
+}
+.momark-toolbar__scroll-thumb:active { cursor: grabbing; }
+.momark-toolbar__group {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 2px;
+  padding: 0 5px;
+}
+.momark-toolbar__group:first-child { padding-left: 0; }
+.momark-toolbar__group + .momark-toolbar__group {
+  border-left: 1px solid var(--momark-border);
+}
+/* 左侧固定组：横向滚动时大纲 / 撤销 / 重做始终可见 */
+.momark-toolbar__group--pin {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  padding: 0 6px 0 0;
+  border-right: 1px solid var(--momark-border);
+  background: var(--momark-panel-2);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+/* 只有滚动后才需要阴影和渐隐提示 */
+.momark-toolbar.is-scrolled .momark-toolbar__group--pin {
+  box-shadow: 14px 0 18px -14px rgba(20, 26, 42, 0.45);
+}
+.momark-toolbar__group--pin + .momark-toolbar__group { border-left: 0; }
+.momark-toolbar__group--pin::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: -20px;
+  width: 20px;
+  background: linear-gradient(to left, transparent, var(--momark-panel-2));
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+}
+.momark-toolbar.is-scrolled .momark-toolbar__group--pin::after { opacity: 1; }
+
+.momark-tool {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--momark-text-dim);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+}
+.momark-tool:hover {
+  border-color: var(--momark-border);
+  background: var(--momark-hover);
+  color: var(--momark-text);
+}
+.momark-tool.is-active,
+.momark-tool.is-open {
+  border-color: color-mix(in oklch, var(--momark-accent) 28%, transparent);
+  background: var(--momark-accent-soft);
+  color: var(--momark-accent);
+}
+.momark-tool:focus-visible {
+  outline: 2px solid color-mix(in oklch, var(--momark-accent) 45%, transparent);
+  outline-offset: 1px;
+}
+.momark-tool--bold { font-weight: 700; }
+.momark-tool--italic { font-style: italic; }
+.momark-tool--strike { text-decoration: line-through; }
+.momark-tool--code { font-family: var(--momark-mono); }
+.momark-tool__caret {
+  display: inline-block;
+  flex: 0 0 auto;
+  margin-left: 2px;
+  width: 15px;
+  height: 15px;
+  opacity: 0.55;
+  transition: transform 0.16s ease;
+}
+.momark-tool.is-open .momark-tool__caret { transform: rotate(180deg); }
+.momark-tool__brand { display: block; border-radius: 3px; }
+.momark-tool__file { display: none; }
+
+/* 工具栏下拉：浮在编辑区之上，不挤压布局 */
+.momark-toolbar__panel {
+  position: absolute;
+  top: calc(100% - 2px);
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  min-width: 132px;
+  max-width: calc(100% - 12px);
+  padding: 5px;
+  border: 1px solid var(--momark-border);
+  border-radius: 10px;
+  background: var(--momark-panel-solid);
+  box-shadow:
+    0 18px 40px -20px rgba(20, 26, 42, 0.5),
+    0 2px 8px -4px rgba(20, 26, 42, 0.22);
+}
+/* 取色器自带卡片，外层不再包一层 */
+.momark-toolbar__panel--plain {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+/* 表情用网格排列：默认每行 8 个，窗口窄时自动减少列数 */
+.momark-toolbar__panel--grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, 28px);
+  justify-content: start;
+  gap: 2px;
+  width: min(252px, calc(100% - 12px));
+  padding: 6px;
+}
+.momark-toolbar__panel.momark-toolbar__panel--grid > button {
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  font-size: 16px;
+}
+/* 代码语言较多，一次只显示 6 项，其余滚动 */
+.momark-toolbar__panel--code {
+  max-height: 178px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+/* 插入菜单：图标 + 文案的竖向列表；宽度按最长文案自适应 */
+.momark-toolbar__panel--menu {
+  width: max-content;
+  min-width: 132px;
+}
+.momark-toolbar__panel--menu > button svg { flex: 0 0 auto; opacity: 0.72; }
+.momark-toolbar__panel--menu > button:hover svg { opacity: 1; }
+/* 字号菜单：左侧按真实字号预览的示例字 */
+.momark-toolbar__panel--menu > button .momark-fs-item {
+  min-width: 20px;
+  line-height: 1;
+  opacity: 0.85;
+}
+
+/* 表格尺寸选择：8 × 8 网格 */
+.momark-table-picker { padding: 4px 2px 2px; }
+.momark-table-picker__caption {
+  margin-bottom: 6px;
+  color: var(--momark-text-dim);
+  font-size: 12px;
+  text-align: center;
+}
+.momark-table-picker__grid {
+  display: grid;
+  grid-template-columns: repeat(8, 16px);
+  gap: 3px;
+}
+.momark-table-picker__cell {
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 1px solid var(--momark-border);
+  border-radius: 3px;
+  background: transparent;
+  cursor: pointer;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+.momark-table-picker__cell.is-active {
+  border-color: color-mix(in oklch, var(--momark-accent) 45%, transparent);
+  background: var(--momark-accent-soft);
+}
+
+/* 公式面板：仿 Cherry 的 快捷工具 / 公式模板 / 文本样式 */
+.momark-toolbar__panel--formula {
+  min-width: 0;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 10px;
+  border-color: color-mix(in oklab, var(--momark-accent) 18%, var(--momark-border));
+  box-shadow:
+    0 24px 52px -26px rgba(20, 26, 42, 0.55),
+    0 2px 8px -4px rgba(20, 26, 42, 0.18);
+}
+.momark-formula {
+  display: flex;
+  width: 560px;
+  max-width: 100%;
+  height: 360px;
+  max-height: 68vh;
+}
+.momark-formula__nav {
+  display: flex;
+  flex: 0 0 96px;
+  flex-direction: column;
+  gap: 1px;
+  padding: 6px;
+  border-right: 1px solid var(--momark-border);
+  background: color-mix(in oklab, var(--momark-panel-2) 55%, transparent);
+  box-sizing: border-box;
+}
+.momark-formula__main {
+  display: flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--momark-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.momark-formula__main:hover { background: var(--momark-hover); }
+.momark-formula__main.is-active {
+  background: var(--momark-accent-soft);
+  color: var(--momark-accent);
+}
+.momark-formula__more {
+  margin-top: auto;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--momark-accent);
+  font: inherit;
+  font-size: 11px;
+  text-align: left;
+  cursor: pointer;
+}
+.momark-formula__more:hover { background: var(--momark-hover); }
+.momark-formula__body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  padding: 4px 10px 10px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklab, var(--momark-text-faint) 50%, transparent) transparent;
+}
+/* 细圆角悬浮滚动条，与工具栏滚动条一致 */
+.momark-formula__body::-webkit-scrollbar { width: 9px; }
+.momark-formula__body::-webkit-scrollbar-track { background: transparent; }
+.momark-formula__body::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--momark-text-faint) 45%, transparent);
+  background-clip: padding-box;
+}
+.momark-formula__tabs {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0 -2px 4px;
+  padding: 4px 2px 6px;
+  background: var(--momark-panel-solid);
+}
+.momark-formula__tab {
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 13px;
+  background: transparent;
+  color: var(--momark-text-dim);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.momark-formula__tab:hover {
+  border-color: var(--momark-border);
+  color: var(--momark-text);
+}
+.momark-formula__tab.is-active {
+  border-color: color-mix(in oklab, var(--momark-accent) 35%, transparent);
+  background: var(--momark-accent-soft);
+  color: var(--momark-accent);
+}
+.momark-formula__group-title {
+  padding: 4px 0 4px;
+  color: var(--momark-text-dim);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.momark-formula__items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+.momark-formula__item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  height: 28px;
+  padding: 0 6px;
+  border: 1px solid var(--momark-border);
+  border-radius: 6px;
+  background: var(--momark-panel-solid);
+  color: var(--momark-text);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+.momark-formula__item:hover {
+  border-color: color-mix(in oklab, var(--momark-accent) 45%, transparent);
+  background: color-mix(in oklab, var(--momark-accent-soft) 65%, var(--momark-panel-solid));
+  color: var(--momark-accent);
+}
+.momark-formula__item .katex { font-size: 13.5px; line-height: 1; }
+/* 颜色 / 字号：文字色块预览，仿 Cherry */
+.momark-formula__item--chip {
+  height: auto;
+  min-height: 28px;
+  min-width: 84px;
+  padding: 3px 8px;
+  border-radius: 7px;
+  background: color-mix(in oklab, var(--momark-formula-chip-bg, var(--momark-panel-solid)) 55%, var(--momark-panel-solid));
+}
+.momark-formula__item--chip:hover {
+  background: color-mix(in oklab, var(--momark-formula-chip-bg, var(--momark-accent-soft)) 70%, var(--momark-panel-solid));
+}
+.momark-formula__chip-text {
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+/* 移动端：导航改为顶部横向，面板更紧凑 */
+@media (max-width: 720px) {
+  .momark-formula {
+    flex-direction: column;
+    width: 100%;
+    height: min(58vh, 340px);
+    max-height: none;
+  }
+  .momark-formula__nav {
+    flex: 0 0 auto;
+    flex-direction: row;
+    gap: 4px;
+    padding: 4px;
+    overflow-x: auto;
+    border-right: 0;
+    border-bottom: 1px solid var(--momark-border);
+    scrollbar-width: none;
+  }
+  .momark-formula__nav::-webkit-scrollbar { display: none; }
+  .momark-formula__main {
+    flex: 0 0 auto;
+    height: 30px;
+    padding: 0 10px;
+    font-size: 12.5px;
+    white-space: nowrap;
+  }
+  .momark-formula__more {
+    flex: 0 0 auto;
+    margin: 0 0 0 auto;
+    padding: 0 8px;
+    line-height: 30px;
+    white-space: nowrap;
+  }
+  /* 手机上触摸滚动即可，不再显示第二条滚动条 */
+  .momark-formula__body {
+    padding: 4px 8px 8px;
+    scrollbar-width: none;
+  }
+  .momark-formula__body::-webkit-scrollbar { display: none; }
+  .momark-formula__tab { height: 28px; padding: 0 9px; }
+  .momark-formula__item {
+    min-width: 32px;
+    height: 30px;
+  }
+  .momark-formula__item .katex { font-size: 13px; }
+}
+.momark-toolbar__panel > button {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  width: 100%;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--momark-text-dim);
+  font: inherit;
+  font-size: 12.5px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.momark-toolbar__panel__sep {
+  height: 1px;
+  margin: 0 2px;
+  background: var(--momark-border-strong);
+}
+.momark-toolbar__panel > button:hover,
+.momark-toolbar__panel > button.is-active {
+  border-color: var(--momark-border);
+  background: var(--momark-hover);
+  color: var(--momark-text);
+}
+.momark-toolbar__emoji {
+  font-size: 16px !important;
+  padding: 0 !important;
+}
+.momark-toolbar__outline {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.momark-toolbar__empty {
+  padding: 2px 4px;
+  color: var(--momark-text-faint);
+  font-size: 11.5px;
+}
+.momark-toolbar__swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 3px;
+}
+.momark-swatch-yellow { background: #f2c94c; }
+.momark-swatch-green { background: #6fcf97; }
+.momark-swatch-blue { background: #56ccf2; }
+.momark-swatch-pink { background: #f78fb3; }
+.momark-swatch-purple { background: #bb6bd9; }
+.momark-swatch-orange { background: #f2994a; }
+.momark-swatch-gray { background: #b0b0b0; }
+
+.momark-traffic { display: flex; align-items: center; gap: 6px; }
+.momark-traffic i,
+.momark-traffic button {
+  display: block;
+  width: 11px;
+  height: 11px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 .5px rgba(0, 0, 0, .18);
+}
+.momark-traffic button { cursor: pointer; }
+.momark-traffic button:hover { filter: brightness(1.1); }
+.momark-traffic i.is-disabled { opacity: .4; }
+.momark-traffic .is-red { background: #ff5f57; }
+.momark-traffic .is-yellow { background: #febc2e; }
+.momark-traffic .is-green { background: #28c840; }
+
+.momark-window__brand {
+  color: var(--momark-text);
+  font-family: var(--momark-serif);
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: .04em;
+}
+
+.momark-window__title {
+  flex: 1;
+  overflow: hidden;
+  color: var(--momark-text-dim);
+  font-family: var(--momark-serif);
+  font-size: 12.5px;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.momark-segmented {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--momark-border);
+  border-radius: 7px;
+  background: var(--momark-hover);
+}
+.momark-segmented button {
+  padding: 2px 9px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--momark-text-dim);
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+.momark-segmented button.is-active {
+  background: var(--momark-panel-3);
+  color: var(--momark-text);
+  box-shadow: 0 1px 3px -1px rgba(0, 0, 0, .3);
+}
+
+.momark-window__detach {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--momark-text-faint);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+}
+.momark-window__detach:hover { color: var(--momark-text); border-color: var(--momark-border); }
+.momark-window__detach.is-active {
+  border-color: var(--momark-border);
+  background: var(--momark-panel-3);
+  color: var(--momark-accent);
+}
+
+.momark-window__badge {
+  padding: 2px 8px;
+  border: 1px solid var(--momark-border);
+  border-radius: 999px;
+  color: var(--momark-text-faint);
+  font-size: 10.5px;
+  letter-spacing: .06em;
+}
+
+/* 八向缩放热区 */
+.momark-resize { position: absolute; z-index: 3; }
+.momark-resize--n { top: 0; left: 10px; right: 10px; height: 6px; cursor: ns-resize; }
+.momark-resize--s { bottom: 0; left: 10px; right: 10px; height: 6px; cursor: ns-resize; }
+.momark-resize--e { right: 0; top: 10px; bottom: 10px; width: 6px; cursor: ew-resize; }
+.momark-resize--w { left: 0; top: 10px; bottom: 10px; width: 6px; cursor: ew-resize; }
+.momark-resize--ne { right: 0; top: 0; width: 14px; height: 14px; cursor: nesw-resize; }
+.momark-resize--nw { left: 0; top: 0; width: 14px; height: 14px; cursor: nwse-resize; }
+.momark-resize--se { right: 0; bottom: 0; width: 14px; height: 14px; cursor: nwse-resize; }
+.momark-resize--sw { left: 0; bottom: 0; width: 14px; height: 14px; cursor: nesw-resize; }
+.momark-window.is-maximized .momark-resize { display: none; }
+
+.momark-window__body {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* ---------- 栏宽拖拽 ---------- */
+
+.momark-split {
+  position: relative;
+  z-index: 2;
+  flex: 0 0 6px;
+  cursor: col-resize;
+  touch-action: none;
+}
+.momark-split::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 1px;
+  background: var(--momark-border);
+  transform: translateX(-50%);
+  transition: background 0.12s;
+}
+.momark-split:hover::after,
+.momark-split:active::after {
+  background: var(--momark-accent);
+}
+
+/* ---------- 右侧功能栏（复刻 Cherry .cherry-sidebar） ---------- */
+
+.momark-sidebar {
+  position: absolute;
+  top: 0;
+  right: 10px;
+  bottom: 0;
+  z-index: 11;
+  display: flex;
+  flex-direction: column;
+  width: 30px;
+  padding-top: 4px;
+}
+.momark-sidebar__list {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: center;
+}
+.momark-sidebar__item {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--momark-text);
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s;
+}
+.momark-sidebar__item:hover {
+  background: var(--momark-hover);
+  color: var(--momark-accent);
+}
+.momark-sidebar__item.is-active {
+  color: var(--momark-accent);
+}
+
+/* ---------- 主题下拉（仿 Cherry 主题菜单） ---------- */
+
+.momark-sidebar__dropdown {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.momark-sidebar__menu {
+  position: absolute;
+  top: 2px;
+  right: 32px;
+  z-index: 30;
+  min-width: 118px;
+  padding: 5px;
+  border: 1px solid var(--momark-border);
+  border-radius: 10px;
+  background: var(--momark-panel-solid);
+  box-shadow: 0 12px 32px -14px rgba(10, 14, 22, 0.4);
+}
+.momark-sidebar__menu-item {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--momark-text);
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.momark-sidebar__menu-item:hover {
+  background: var(--momark-hover);
+  color: var(--momark-accent);
+}
+.momark-sidebar__menu-item.is-selected {
+  color: var(--momark-accent);
+  font-weight: 600;
+}
+/* ---------- 编辑器皮肤：data-editor-theme 挂在 .momark-window 上，:has 命中外壳 ---------- */
+
+/* 暗黑深色底座 */
+.momark-editor-shell:has([data-editor-theme="dark"]) {
+  color-scheme: dark;
+  --momark-wallpaper-dim: 0.35;
+  --momark-border: rgba(255, 255, 255, 0.08);
+  --momark-border-strong: rgba(255, 255, 255, 0.14);
+  --momark-text: #e7e9ee;
+  --momark-text-soft: #9aa0ad;
+  --momark-text-dim: #9ba0ac;
+  --momark-text-faint: #71767f;
+  --momark-line: rgba(255, 255, 255, 0.09);
+  --momark-code-bg: #14171c;
+  --momark-inline-code: rgba(255, 255, 255, 0.08);
+  --momark-hover: rgba(255, 255, 255, 0.06);
+  --momark-shadow: 0 34px 90px -24px rgba(0, 0, 0, 0.75);
+  --momark-window-border: rgba(255, 255, 255, 0.16);
+  --momark-window-border-active: rgba(255, 255, 255, 0.24);
+  --momark-window-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.05),
+    0 2px 8px rgba(0, 0, 0, 0.38),
+    0 30px 80px -26px rgba(0, 0, 0, 0.75);
+}
+
+/* 暗黑：与 data-theme="dark" 同款 */
+.momark-editor-shell:has([data-editor-theme="dark"]) {
+  --momark-hue: 235;
+  --momark-bg: #101216;
+  --momark-wallpaper: linear-gradient(140deg, #1b2029 0%, #12161c 50%, #221d1a 100%);
+  --momark-panel-1: rgba(28, 31, 37, 0.66);
+  --momark-panel-2: rgba(32, 35, 42, 0.78);
+  --momark-panel-3: rgba(38, 42, 49, 0.9);
+  --momark-panel-solid: #262a31;
+  --momark-card: rgba(28, 31, 38, 0.72);
+  --momark-card-solid: #1a1d23;
+  --momark-accent: oklch(0.78 0.1 235);
+  --momark-accent-soft: oklch(0.3 0.04 235);
+  --momark-primary: oklch(0.78 0.12 235);
+  --momark-primary-soft: oklch(0.32 0.05 235);
+}
+
+/* 编辑器内代码块底色跟随皮肤（覆盖 Shiki 自带的白色 --shiki-light-bg） */
+.momark-editor-shell .momark-prose pre.shiki {
+  background: var(--momark-code-bg, var(--shiki-light-bg));
+}
+
+/* 暗黑皮肤下代码块联动切到深色高亮（压过站点 [data-theme] 的浅色规则） */
+.momark-editor-shell:has([data-editor-theme="dark"]) .momark-prose .shiki,
+.momark-editor-shell:has([data-editor-theme="dark"]) .momark-prose .shiki span {
+  color: var(--shiki-dark);
+}
+.momark-editor-shell:has([data-editor-theme="dark"]) .momark-prose pre.shiki {
+  background: var(--shiki-dark-bg, #14171c);
+  color: var(--shiki-dark);
+}
+
+/* 04 晨雾：浅灰蓝，干净克制 */
+.momark-editor-shell:has([data-editor-theme="mist"]) {
+  color-scheme: light;
+  --momark-hue: 250;
+  --momark-bg: #c9d1dc;
+  --momark-wallpaper: linear-gradient(140deg, #e2e8f0 0%, #c6d0dd 45%, #e5e9ee 100%);
+  --momark-wallpaper-dim: 0.08;
+  --momark-panel-1: rgba(244, 247, 250, 0.68);
+  --momark-panel-2: rgba(237, 242, 247, 0.8);
+  --momark-panel-3: rgba(247, 250, 252, 0.92);
+  --momark-panel-solid: #eff3f7;
+  --momark-card: rgba(244, 247, 250, 0.78);
+  --momark-card-solid: #eff3f7;
+  --momark-border: rgba(28, 38, 50, 0.12);
+  --momark-border-strong: rgba(28, 38, 50, 0.18);
+  --momark-text: #252a31;
+  --momark-text-soft: #646d7a;
+  --momark-text-dim: #6b7480;
+  --momark-text-faint: #929aa5;
+  --momark-line: rgba(28, 38, 50, 0.1);
+  --momark-code-bg: #e3e9ef;
+  --momark-inline-code: rgba(28, 38, 50, 0.06);
+  --momark-accent: #6686a8;
+  --momark-accent-soft: oklch(0.91 0.03 250);
+  --momark-hover: rgba(28, 38, 50, 0.06);
+  --momark-shadow: 0 32px 80px -28px rgba(24, 32, 44, 0.42);
+  --momark-window-border: rgba(28, 38, 50, 0.22);
+  --momark-window-border-active: rgba(28, 38, 50, 0.3);
+  --momark-window-shadow:
+    0 0 0 1px rgba(28, 38, 50, 0.06),
+    0 1px 2px rgba(24, 32, 44, 0.08),
+    0 24px 60px -28px rgba(24, 32, 44, 0.4);
+  --momark-primary: #6686a8;
+  --momark-primary-soft: oklch(0.92 0.025 250);
+}
+
+/* 05 樱云：淡粉灰，温柔轻盈 */
+.momark-editor-shell:has([data-editor-theme="sakura"]) {
+  color-scheme: light;
+  --momark-hue: 350;
+  --momark-bg: #dccdd6;
+  --momark-wallpaper: linear-gradient(140deg, #f0e2ec 0%, #dcc7d5 45%, #efe4ea 100%);
+  --momark-wallpaper-dim: 0.08;
+  --momark-panel-1: rgba(249, 242, 247, 0.68);
+  --momark-panel-2: rgba(244, 234, 241, 0.8);
+  --momark-panel-3: rgba(251, 245, 249, 0.92);
+  --momark-panel-solid: #f3ebf0;
+  --momark-card: rgba(249, 242, 247, 0.78);
+  --momark-card-solid: #f3ebf0;
+  --momark-border: rgba(52, 32, 46, 0.12);
+  --momark-border-strong: rgba(52, 32, 46, 0.18);
+  --momark-text: #2d262b;
+  --momark-text-soft: #716570;
+  --momark-text-dim: #786a74;
+  --momark-text-faint: #9d8f99;
+  --momark-line: rgba(52, 32, 46, 0.1);
+  --momark-code-bg: #ede2e9;
+  --momark-inline-code: rgba(52, 32, 46, 0.06);
+  --momark-accent: #b77f9c;
+  --momark-accent-soft: oklch(0.92 0.035 350);
+  --momark-hover: rgba(52, 32, 46, 0.06);
+  --momark-shadow: 0 32px 80px -28px rgba(46, 30, 42, 0.42);
+  --momark-window-border: rgba(52, 32, 46, 0.22);
+  --momark-window-border-active: rgba(52, 32, 46, 0.3);
+  --momark-window-shadow:
+    0 0 0 1px rgba(52, 32, 46, 0.06),
+    0 1px 2px rgba(46, 30, 42, 0.08),
+    0 24px 60px -28px rgba(46, 30, 42, 0.4);
+  --momark-primary: #b77f9c;
+  --momark-primary-soft: oklch(0.93 0.025 350);
+}
+
+/* 清新：豆沙绿整体配色（面板、描边、文字全部绿调） */
+.momark-editor-shell:has([data-editor-theme="green"]) {
+  color-scheme: light;
+  --momark-hue: 155;
+  --momark-bg: #ccd6cc;
+  --momark-wallpaper: linear-gradient(140deg, #d9e5db 0%, #c3d5c6 45%, #e6e7d8 100%);
+  --momark-wallpaper-dim: 0.08;
+  --momark-panel-1: rgba(238, 245, 238, 0.68);
+  --momark-panel-2: rgba(231, 240, 232, 0.8);
+  --momark-panel-3: rgba(244, 249, 243, 0.92);
+  --momark-panel-solid: #eef4ec;
+  --momark-card: rgba(240, 247, 238, 0.78);
+  --momark-card-solid: #eef4ec;
+  --momark-border: rgba(26, 42, 28, 0.12);
+  --momark-border-strong: rgba(26, 42, 28, 0.18);
+  --momark-text: #222a23;
+  --momark-text-soft: #5c6b5e;
+  --momark-text-dim: #657566;
+  --momark-text-faint: #8a9a8c;
+  --momark-line: rgba(26, 42, 28, 0.1);
+  --momark-code-bg: #e4ece3;
+  --momark-inline-code: rgba(26, 42, 28, 0.06);
+  --momark-accent: oklch(0.55 0.12 155);
+  --momark-accent-soft: oklch(0.92 0.045 155);
+  --momark-hover: rgba(26, 42, 28, 0.06);
+  --momark-shadow: 0 32px 80px -28px rgba(24, 40, 26, 0.45);
+  --momark-window-border: rgba(26, 42, 28, 0.22);
+  --momark-window-border-active: rgba(26, 42, 28, 0.3);
+  --momark-window-shadow:
+    0 0 0 1px rgba(26, 42, 28, 0.06),
+    0 1px 2px rgba(24, 40, 26, 0.08),
+    0 24px 60px -28px rgba(24, 40, 26, 0.42);
+  --momark-primary: oklch(0.56 0.13 155);
+  --momark-primary-soft: oklch(0.93 0.04 155);
+}
+
+/* 护眼：暖米色 + 柔和灰褐（融合杏仁的奶油杏强调色） */
+.momark-editor-shell:has([data-editor-theme="warm"]) {
+  color-scheme: light;
+  --momark-hue: 70;
+  --momark-bg: #d8d2c6;
+  --momark-wallpaper: linear-gradient(140deg, #e7e0d3 0%, #d3cab9 45%, #e9e3d7 100%);
+  --momark-wallpaper-dim: 0.08;
+  --momark-panel-1: rgba(247, 243, 235, 0.68);
+  --momark-panel-2: rgba(242, 236, 226, 0.8);
+  --momark-panel-3: rgba(250, 246, 239, 0.92);
+  --momark-panel-solid: #f3efe6;
+  --momark-card: rgba(247, 243, 235, 0.78);
+  --momark-card-solid: #f3efe6;
+  --momark-border: rgba(45, 38, 28, 0.12);
+  --momark-border-strong: rgba(45, 38, 28, 0.18);
+  --momark-text: #2b2721;
+  --momark-text-soft: #6e675c;
+  --momark-text-dim: #756d61;
+  --momark-text-faint: #9a9285;
+  --momark-line: rgba(45, 38, 28, 0.1);
+  --momark-code-bg: #eee9de;
+  --momark-inline-code: rgba(45, 38, 28, 0.06);
+  --momark-accent: #b88765;
+  --momark-accent-soft: oklch(0.92 0.03 62);
+  --momark-hover: rgba(45, 38, 28, 0.06);
+  --momark-shadow: 0 32px 80px -28px rgba(40, 34, 24, 0.42);
+  --momark-window-border: rgba(45, 38, 28, 0.22);
+  --momark-window-border-active: rgba(45, 38, 28, 0.3);
+  --momark-window-shadow:
+    0 0 0 1px rgba(45, 38, 28, 0.06),
+    0 1px 2px rgba(40, 34, 24, 0.08),
+    0 24px 60px -28px rgba(40, 34, 24, 0.4);
+  --momark-primary: #b88765;
+  --momark-primary-soft: oklch(0.93 0.025 62);
+}
+
+/* 编辑模式 5 个侧栏按钮（无移动端预览），目录从 158px 起；分屏/预览 6 个按钮，188px */
+@media (min-width: 721px) {
+  .momark-window .momark-sidebar .momark-toc-panel,
+  .momark-window .momark-sidebar .momark-toc-panel.is-pure { top: 188px; }
+  .momark-window .momark-sidebar--compact .momark-toc-panel,
+  .momark-window .momark-sidebar--compact .momark-toc-panel.is-pure { top: 158px; }
+}
+
+/* 桌面端目录常驻右侧，目录按钮只在手机端出现在工具栏里 */
+.momark-tool--outline { display: none; }
+
+.momark-pane {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+}
+
+.momark-pane--editor {
+  flex: 1 1 50%;
+  overflow: hidden;
+  background: transparent;
+}
+
+.momark-pane--preview {
+  flex: 1 1 50%;
+  /* 顶部 15px 让首行与编辑区齐平；右侧 35px + 常驻 8px 滚动条槽 = 43px。
+     固定预留滚动条槽，避免输入时滚动条出现/消失导致正文左右抽动 */
+  padding: 15px 35px 40px 34px;
+  scrollbar-gutter: stable;
+  border-left: 0;
+  background: var(--momark-panel-3);
+}
+
+.momark-window.mode-edit .momark-pane--preview { display: none; }
+.momark-window.mode-edit .momark-pane--editor { flex-basis: 100%; }
+/* 编辑模式右侧压着浮动功能栏，只在正文里留出空间：滚动条仍贴窗口右缘，高亮行也不会钻到栏下面 */
+.momark-window.mode-edit .cm-content { padding-right: 23px; }
+.momark-window.mode-preview .momark-pane--editor { display: none; }
+.momark-window.mode-preview .momark-pane--preview { flex-basis: 100%; border-left: 0; }
+
+/* 分屏时收紧分隔条两侧的留白，正文更贴近中间分隔条 */
+.momark-window.mode-split .cm-scroller { padding-right: 4px; }
+.momark-window.mode-split .cm-content { padding-right: 6px; }
+.momark-window.mode-split .momark-pane--preview { padding-left: 10px; }
+
+/* 分屏下的移动端预览：正文收进手机宽度，模拟真机排版 */
+.momark-pane--preview.is-mobile-preview { padding: 16px 40px 28px; }
+.momark-pane--preview.is-mobile-preview .momark-prose {
+  width: 390px;
+  max-width: 100%;
+  box-sizing: border-box;
+  min-height: 100%;
+  margin: 0 auto;
+  padding: 20px 16px 28px;
+  background: var(--momark-panel);
+  border: 1px solid var(--momark-border);
+  border-radius: 22px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.08);
+}
+
+.momark-window--preview .momark-pane--solo {
+  flex: 1 1 100%;
+  padding: 26px 52px 36px 30px;
+  border-left: 0;
+  background: var(--momark-panel-3);
+}
+
+.momark-canvas__empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  gap: 6px;
+  text-align: center;
+  color: var(--momark-text-faint);
+}
+.momark-canvas__empty-title {
+  margin: 0;
+  color: var(--momark-text-dim);
+  font-family: var(--momark-serif);
+  font-size: 16px;
+}
+.momark-canvas__empty-text {
+  margin: 0 0 12px;
+  font-size: 12.5px;
+}
+.momark-canvas__empty-action {
+  justify-self: center;
+  padding: 6px 16px;
+  border: 1px solid var(--momark-border-strong);
+  border-radius: 8px;
+  background: var(--momark-panel-3);
+  color: var(--momark-text);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.momark-canvas__empty-action:hover { border-color: var(--momark-accent); color: var(--momark-accent); }
+
+/* ---------- CodeMirror ---------- */
+
+.momark-editor-shell .cm-editor {
+  height: 100%;
+  background: transparent;
+  color: var(--momark-text);
+  font-family: var(--momark-mono);
+  /* 行号 gutter 依赖该字号计算行盒高度，改字号时需同步 */
+  --momark-cm-fs: 14px;
+  font-size: var(--momark-cm-fs);
+}
+.momark-editor-shell .cm-editor.cm-focused { outline: none; }
+.momark-editor-shell .cm-scroller {
+  padding: 18px 12px 40px;
+  line-height: 1.9;
+  font-family: inherit;
+  /* 常驻滚动条槽：输入时滚动条出现/消失不再挤压正文宽度 */
+  scrollbar-gutter: stable;
+}
+.momark-editor-shell .cm-content { padding: 0 10px; caret-color: var(--momark-accent); }
+.momark-editor-shell .cm-line { padding: 0; }
+/* 空行工具条出现时隐藏占位文案，避免"从这里开始书写…"和按钮叠在一起 */
+.momark-window.has-linebar .cm-placeholder { display: none; }
+
+/* 超长 base64 / data-xml：像 Cherry 一样截断成省略号，内容仍完整 */
+.momark-editor-shell .momark-fold-token {
+  display: inline-block;
+  max-width: 80px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+  color: darkmagenta;
+}
+.momark-editor-shell .cm-gutters {
+  border: 0;
+  background: transparent;
+  color: var(--momark-text-faint);
+  font-size: 11px;
+}
+/* 行号 gutter 行盒高度对齐内容行盒（字号 × 1.9），数字贴第一行基线 */
+.momark-editor-shell .cm-gutters .cm-gutterElement {
+  line-height: calc(var(--momark-cm-fs, 14px) * 1.9);
+}
+.momark-editor-shell .cm-gutters .cm-foldGutter .cm-gutterElement {
+  text-align: center;
+}
+.momark-editor-shell .cm-activeLine { background: var(--momark-hover); }
+/* 有选区时关闭当前行底色，避免双击选中一行后下一行也被看成激活 */
+.momark-editor-shell .cm-editor.has-selection .cm-activeLine { background: transparent; }
+.momark-editor-shell .cm-activeLineGutter { background: transparent; color: var(--momark-text-dim); }
+/* 关闭 CodeMirror 自己画的选区，改用浏览器原生选区，
+   避免折行处多出的方块 */
+.momark-editor-shell .cm-selectionBackground,
+.momark-editor-shell .cm-focused .cm-selectionBackground {
+  background: transparent !important;
+}
+.momark-editor-shell .cm-line ::selection,
+.momark-editor-shell .cm-line::selection {
+  background: color-mix(in oklch, var(--momark-accent) 24%, transparent) !important;
+}
+/* 编辑器失焦时（例如打开取色器）用 CodeMirror 的选区兜底 */
+.momark-editor-shell .cm-editor:not(.cm-focused) .cm-selectionBackground {
+  background: color-mix(in oklch, var(--momark-accent) 22%, transparent) !important;
+}
+.momark-editor-shell .cm-cursor { border-left-color: var(--momark-accent); }
+
+.momark-editor-shell .cm-header { color: var(--momark-text); font-family: var(--momark-serif); font-weight: 700; }
+.momark-editor-shell .cm-header-1 { font-size: 1.5em; line-height: 1.6; }
+.momark-editor-shell .cm-header-2 { font-size: 1.28em; line-height: 1.7; }
+.momark-editor-shell .cm-header-3 { font-size: 1.12em; }
+.momark-editor-shell .cm-strong { color: var(--momark-text); font-weight: 700; }
+.momark-editor-shell .cm-emphasis { font-style: italic; color: var(--momark-text-dim); }
+.momark-editor-shell .cm-link { color: var(--momark-accent); }
+.momark-editor-shell .cm-url { color: var(--momark-text-faint); }
+.momark-editor-shell .cm-quote { color: var(--momark-text-dim); font-style: italic; }
+.momark-editor-shell .cm-list { color: var(--momark-accent); }
+.momark-editor-shell .cm-meta { color: var(--momark-text-faint); }
+.momark-editor-shell .cm-comment { color: var(--momark-text-faint); }
+.momark-editor-shell .cm-inline-code {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--momark-hover);
+}
+.momark-editor-shell .cm-meta.cm-inline-code { color: var(--momark-text-dim); }
+
+.momark-editor-shell .cm-tooltip {
+  border: 1px solid var(--momark-border);
+  border-radius: 8px;
+  background: var(--momark-panel-3);
+  box-shadow: var(--momark-shadow);
+}
+
+/* ---------- 状态栏 ---------- */
+
+.momark-statusbar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex: 0 0 auto;
+  height: 28px;
+  padding: 0 14px;
+  border-top: 1px solid var(--momark-border);
+  background: var(--momark-panel-2);
+  color: var(--momark-text-faint);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+.momark-statusbar__spacer { flex: 1; }
+.momark-statusbar__save {
+  border: 0;
+  background: transparent;
+  color: var(--momark-text-dim);
+  font: inherit;
+  cursor: pointer;
+}
+.momark-statusbar__save:hover { color: var(--momark-accent); }
+.momark-statusbar__hint { color: var(--momark-text-faint); }
+
+/* ---------- 滚动条 ---------- */
+
+.momark-editor-shell ::-webkit-scrollbar { width: 8px; height: 8px; }
+.momark-editor-shell ::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: color-mix(in oklch, var(--momark-text) 22%, transparent);
+  background-clip: content-box;
+}
+.momark-editor-shell ::-webkit-scrollbar-track { background: transparent; }
+
+@media (max-width: 860px) {
+  .momark-canvas { padding: 12px; }
+  .momark-pane--preview { padding: 20px 56px 20px 20px; }
+}
+
+/* ---------- 手机模式 ---------- */
+
+@media (max-width: 720px) {
+  .momark-editor-shell {
+    height: 100%;
+    min-height: 0;
+    border-radius: 0;
+  }
+
+  .momark-docbar {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .momark-docbar::-webkit-scrollbar { display: none; }
+  .momark-doc-chip {
+    max-width: 132px;
+    height: 28px;
+    padding: 0 10px;
+    overflow: hidden;
+    font-size: 11.5px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .momark-canvas { padding: 0; }
+
+  .momark-window {
+    inset: 0 !important;
+    width: auto !important;
+    height: auto !important;
+    min-width: 0;
+    min-height: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    transform: none !important;
+  }
+  .momark-window.is-minimized { min-height: 0; }
+  .momark-window.is-minimized .momark-toolbar,
+  .momark-window.is-minimized .momark-window__body,
+  .momark-window.is-minimized .momark-statusbar { display: flex; }
+  .momark-window:not(.is-mobile-current),
+  .momark-window--preview { display: none; }
+
+  .momark-window__bar {
+    height: 44px;
+    gap: 8px;
+    padding: 0 10px;
+    cursor: default;
+    touch-action: pan-x;
+  }
+  .momark-window__bar:active { cursor: default; }
+  .momark-traffic .is-yellow,
+  .momark-traffic .is-green,
+  .momark-window__detach { display: none; }
+  .momark-window__title {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .momark-segmented button { height: 28px; padding: 0 10px; }
+
+  .momark-toolbar { padding: 4px 6px; }
+  .momark-toolbar__row {
+    touch-action: pan-x;
+    -webkit-overflow-scrolling: touch;
+  }
+  .momark-tool {
+    min-width: 34px;
+    height: 34px;
+    padding: 0 8px;
+    font-size: 14px;
+  }
+  .momark-toolbar__panel {
+    max-height: 38vh;
+    overflow-y: auto;
+  }
+  .momark-toolbar__panel--plain { max-height: none; overflow: visible; }
+  .momark-toolbar__panel--code { max-height: 178px; }
+  /* 公式面板自己控制高度和滚动，避免出现第二条滚动条 */
+  .momark-toolbar__panel--formula {
+    max-height: none;
+    overflow: hidden;
+  }
+  .momark-tool--outline { display: inline-flex; }
+
+  .momark-window__body {
+    position: relative;
+    flex-direction: column;
+  }
+  .momark-window__body .momark-split { display: none; }
+
+  /* 手机端：侧栏退化为目录浮层的定位容器，目录入口在工具栏撤销旁 */
+  .momark-sidebar {
+    left: 0;
+    right: 0;
+    width: auto;
+    padding-top: 0;
+    pointer-events: none;
+  }
+  .momark-sidebar__list { display: none; }
+  /* 真机上不需要「移动端预览」开关 */
+  .momark-sidebar__item--mobile-preview { display: none; }
+
+  .momark-pane--preview {
+    padding: 16px 16px 28px;
+    border-top: 1px solid var(--momark-border);
+  }
+  .momark-pane--editor .cm-editor { --momark-cm-fs: 13px; }
+  .momark-pane--editor .cm-scroller { font-size: 13px; }
+  .momark-window.mode-edit .cm-content { padding-right: 10px; }
+
+  .momark-statusbar {
+    height: 30px;
+    padding: 0 10px;
+    font-size: 10.5px;
+  }
+  .momark-statusbar__hint { display: none; }
+  .momark-statusbar__save { padding: 2px 8px; }
+}
+
+/* ---------- data-tip 悬浮提示（Teleport 到 body，随主题变色） ---------- */
+
+.momark-flytip {
+  position: fixed;
+  z-index: 99999;
+  max-width: 260px;
+  padding: 5px 10px;
+  border: 1px solid var(--momark-border-strong);
+  border-radius: 8px;
+  background: var(--momark-panel-solid);
+  color: var(--momark-text);
+  font-size: 12px;
+  line-height: 1.45;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  box-shadow: 0 8px 24px -12px rgba(10, 14, 22, 0.45);
+  pointer-events: none;
+}
+.momark-flytip--bottom { transform: translate(-50%, 0); }
+.momark-flytip--left { transform: translate(-100%, -50%); }
+.momark-flytip-enter-active,
+.momark-flytip-leave-active {
+  transition: opacity 0.15s ease;
+}
+.momark-flytip-enter-from,
+.momark-flytip-leave-to {
+  opacity: 0;
+}
+
+/* ---------- 空行快捷格式条（腾讯文档 / Cherry 风格） ---------- */
+
+.momark-linebar {
+  position: absolute;
+  z-index: 30;
+  box-sizing: border-box;
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+  /* 和 Cherry 的 FloatMenu 一样：无底、无边框，按钮直接坐在空行里 */
+  background: transparent;
+  /* 只让按钮接事件，行内其他位置仍可直接点击 / 输入 */
+  pointer-events: none;
+}
+
+.momark-linebar__btn {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 100%;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--momark-text-dim);
+  font: inherit;
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: background-color .15s ease, color .15s ease;
+}
+.momark-linebar__btn--heading {
+  font-family: var(--momark-serif);
+  font-size: 12px;
+  font-weight: 700;
+}
+.momark-linebar__btn:hover {
+  /* 对齐 Cherry 的激活态：实色灰底从行顶铺到行底，不留内缩白边 */
+  background: color-mix(in oklch, var(--momark-text) 10%, var(--momark-panel-solid));
+  color: var(--momark-text);
+}
+.momark-linebar__btn:active {
+  background: color-mix(in oklch, var(--momark-text) 18%, var(--momark-panel-solid));
+}
+.momark-linebar__btn:focus-visible {
+  outline: 2px solid color-mix(in oklch, var(--momark-accent) 45%, transparent);
+  outline-offset: 1px;
+}
+.momark-linebar__divider {
+  flex: 0 0 auto;
+  width: 1px;
+  height: 12px;
+  margin: 0 4px;
+  background: var(--momark-border);
+}
+
+.momark-linebar-enter-active,
+.momark-linebar-leave-active {
+  transition: opacity 0.12s ease;
+}
+.momark-linebar-enter-from,
+.momark-linebar-leave-to {
+  opacity: 0;
+}

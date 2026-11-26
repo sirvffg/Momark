@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Momark Embed</title>
+    <style>
+      html,
+      body,
+      #embed {
+        height: 100%;
+        margin: 0;
+      }
+      body {
+        overflow: hidden;
+        background: transparent;
+      }
+      #embed > .momark-editor-shell {
+        min-height: 0;
+      }
+      /* 内嵌满屏场景：去掉外壳和窗口的圆角，贴合 iframe 边缘 */
+      #embed .momark-editor-shell,
+      #embed .momark-window.is-maximized {
+        border-radius: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="embed"></div>
+    <script type="module" src="/src/embed.ts"></script>
+  </body>
+</html>

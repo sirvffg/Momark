@@ -1,0 +1,22 @@
+{
+  "name": "momark",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Momark — 一套内核，三种接入面的 Markdown 引擎",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @momark/playground",
+    "build": "npm run build -w @momark/playground",
+    "build:core": "npm run build -w @momark/core",
+    "build:editor": "npm run build -w @momark/editor",
+    "build:sdk": "npm run build -w @momark/sdk",
+    "demo:ssr": "npm run build:core && node apps/playground/scripts/render-ssr.mjs",
+    "drawio:fetch": "powershell -ExecutionPolicy Bypass -File ./scripts/fetch-drawio.ps1"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2"
+  }
+}
