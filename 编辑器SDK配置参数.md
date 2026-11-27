@@ -27,6 +27,9 @@
 | `placeholder` | `string` | `'从这里开始书写…'` | 编辑区为空时的占位文案 |
 | `upload` | `(file: File, kind: MomarkUploadKind) => Promise<string> \| string` | `undefined` | 文件上传适配器，返回可写入 Markdown 的 URL |
 | `saveFormat` | `'md' \| 'html' \| 'both'` | `'md'` | 点保存时回传的内容：仅 Markdown / 仅渲染后的 HTML / 两者都回传 |
+| `htmlMode` | `'single' \| 'sdk' \| 'both'` | `'both'` | HTML 生成方式：单文件烘焙 / 仅待增强片段 / 两者都给 |
+| `options` | `Partial<MomarkOptions>` | `undefined` | 覆盖预览与导出的渲染参数：安全策略、代码主题、图表资源地址、drawio 目录等 |
+| `defaultMode` | `'edit' \| 'wysiwyg' \| 'split' \| 'preview'` | `'split'` | 首屏视图模式 |
 
 `MomarkUploadKind` 取值：
 
@@ -47,17 +50,34 @@
 | --- | --- | --- |
 | `update:modelValue` | `(markdown: string)` | 内容变化，`v-model` 使用 |
 | `change` | `(markdown: string)` | 内容变化，便于监听 |
-| `save` | `{ id: string; title: string; markdown: string; html?: string }` | 点击保存；`saveFormat` 含 `html` 时附带 `html`。未传 `title` 时回落为 `Momark` |
+| `save` | `{ id: string; title: string; markdown: string; html?: string; htmlBody?: string }` | 点击保存；`saveFormat` 含 `html` 时附带 `html` / `htmlBody`。未传 `title` 时回落为 `Momark` |
 
 `saveFormat` 取值：
 
 | 值 | `save` 回调内容 | 说明 |
 | --- | --- | --- |
 | `md` | `markdown` | 默认，立即回调，不做额外渲染 |
-| `html` | `markdown` + `html` | 先把正文渲染成完整 HTML 文档（图表已静态化），再回调 |
-| `both` | `markdown` + `html` | 同上，Markdown 和 HTML 一起拿到 |
+| `html` | `markdown` + HTML | 先把正文渲染成 HTML，再回调；具体给哪些 HTML 字段由 `htmlMode` 决定 |
+| `both` | `markdown` + HTML | 同上，Markdown 和 HTML 一起拿到 |
 
-`html` 是带内联样式、可直接另存为 `.html` 打开的单文件文档；生成过程与「导出 HTML」一致，耗时取决于文档里图表数量，期间状态栏会显示「正在生成 HTML…」。
+`html` 与 `htmlBody` 的区别：
+
+| 字段 | 内容 | 适用场景 |
+| --- | --- | --- |
+| `html` | 带内联样式、图表已静态化为图片的完整文档 | 直接另存为 `.html`、邮件 / 归档 |
+| `htmlBody` | 仅正文片段（不含 `<html>`、样式），图表保留占位结构 | 存库后前台用 `@momark/sdk` 的 `enhance` 挂载图表 |
+
+`htmlMode` 取值：
+
+| 值 | 返回字段 | 说明 |
+| --- | --- | --- |
+| `single` | `html` | 单一导出：只给图表已烘焙成图片的单文件文档，不返回 `htmlBody` |
+| `sdk` | `htmlBody` | 只给待增强的正文片段，跳过图表烘焙，速度最快，适合存库 + 前台 SDK 渲染 |
+| `both` | `html` + `htmlBody` | 默认，两种都给，代价是多一次烘焙渲染 |
+
+示例：存库走 SDK 渲染时配 `save-format="both" html-mode="sdk"`，一次拿到 `markdown` + `htmlBody`；需要归档文件时用 `html-mode="single"` 或直接点工具栏的「导出 → HTML」。
+
+落库建议：`markdown` 必须保存（它是编辑器的唯一可编辑源，下次启动靠它回填）；`html` / `htmlBody` 属于展示产物，按 `htmlMode` 选择即可，缺失不影响再次编辑。
 
 ### 2.3 示例
 
@@ -77,7 +97,7 @@ async function upload(file: File, kind: string) {
   return (await res.json()).url
 }
 
-function save(payload: { id: string; title: string; markdown: string; html?: string }) {
+function save(payload: { id: string; title: string; markdown: string; htmlBody?: string }) {
   return fetch(`/api/posts/${payload.id}/markdown`, {
     method: 'PUT',
     body: JSON.stringify(payload)
@@ -104,7 +124,7 @@ function save(payload: { id: string; title: string; markdown: string; html?: str
 
 ### 3.1 attributes
 
-只监听这四个属性，改动后实时生效：
+只监听这六个属性，改动后实时生效：
 
 | 属性 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
@@ -112,6 +132,8 @@ function save(payload: { id: string; title: string; markdown: string; html?: str
 | `theme` | `'light' \| 'dark' \| 'auto'` | `'auto'` | 主题 |
 | `title` | `string` | `''` | 标题栏文案 |
 | `save-format` | `'md' \| 'html' \| 'both'` | `'md'` | 保存时回传的内容格式 |
+| `html-mode` | `'single' \| 'sdk' \| 'both'` | `'both'` | HTML 生成方式 |
+| `default-mode` | `'edit' \| 'wysiwyg' \| 'split' \| 'preview'` | `'split'` | 首屏视图模式 |
 
 `placeholder` 不能通过 attribute 设置，使用组件默认值。
 
@@ -121,13 +143,15 @@ function save(payload: { id: string; title: string; markdown: string; html?: str
 | --- | --- | --- |
 | `uploadFile` | `(file: File, kind: MomarkUploadKind) => Promise<string> \| string` | 注入上传实现，同 Vue 的 `upload` |
 | `saveFormat` | `'md' \| 'html' \| 'both'` | 保存格式，等价于 `save-format` attribute |
+| `htmlMode` | `'single' \| 'sdk' \| 'both'` | HTML 生成方式，等价于 `html-mode` attribute |
+| `renderOptions` | `Partial<MomarkOptions>` | 渲染参数覆盖，等价于 Vue 的 `options`；`default-mode` 同理可由 attribute 设置 |
 
 ### 3.3 事件
 
 | 事件 | `event.detail` |
 | --- | --- |
 | `momark:change` | `{ markdown: string }` |
-| `momark:save` | `{ id: string; title: string; markdown: string; html?: string }` |
+| `momark:save` | `{ id: string; title: string; markdown: string; html?: string; htmlBody?: string }` |
 
 ### 3.4 示例
 
@@ -168,10 +192,11 @@ function save(payload: { id: string; title: string; markdown: string; html?: str
 
 | 消息 | payload | 说明 |
 | --- | --- | --- |
-| `momark:init` | `{ markdown: string; theme: 'light' \| 'dark'; saveFormat?: 'md' \| 'html' \| 'both' }` | 初始化内容、主题与保存格式 |
+| `momark:init` | `{ markdown: string; theme: 'light' \| 'dark'; saveFormat?: 'md' \| 'html' \| 'both'; htmlMode?: 'single' \| 'sdk' \| 'both'; defaultMode?: MomarkViewMode; options?: MomarkOptions }` | 初始化内容、主题、保存配置与渲染参数 |
 | `momark:setValue` | `{ markdown: string }` | 外部改写内容 |
 | `momark:setTheme` | `{ theme: 'light' \| 'dark' }` | 切换主题 |
 | `momark:setSaveFormat` | `{ saveFormat: 'md' \| 'html' \| 'both' }` | 运行时切换保存格式 |
+| `momark:setHtmlMode` | `{ htmlMode: 'single' \| 'sdk' \| 'both' }` | 运行时切换 HTML 生成方式 |
 | `momark:upload-result` | `{ url: string }` 或 `{ error: string }` | 回传上传结果，`requestId` 必须与请求一致 |
 
 ### 4.2 iframe → 宿主
@@ -180,34 +205,119 @@ function save(payload: { id: string; title: string; markdown: string; html?: str
 | --- | --- | --- |
 | `momark:ready` | 无 | 编辑器就绪 |
 | `momark:change` | `{ markdown: string }` | 内容变化 |
-| `momark:save` | `{ id: string; title: string; markdown: string; html?: string }` | 保存 |
+| `momark:save` | `{ id: string; title: string; markdown: string; html?: string; htmlBody?: string }` | 保存 |
 | `momark:upload-request` | `{ file: File; kind: MomarkUploadKind; name: string; size: number; type: string }` | 请求宿主上传，宿主需用同一 `requestId` 回 `momark:upload-result` |
 
 上传超时时间为 30 秒。
 
 ---
 
-## 5. 编辑器内部固定项（无法通过参数修改）
+## 5. 启动时导入 Markdown
 
-以下配置写死在编辑器里，接入方只能通过换源或二次开发调整：
+编辑器只编辑 Markdown，`modelValue` / `value` 就是文稿源内容，没有「从 HTML 还原成 Markdown」的入口。因此持久化时必须同时保存 `markdown`，HTML 只是展示产物。
 
-| 项目 | 固定值 |
+### 5.1 三种接入方式的导入写法
+
+| 接入方式 | 导入方式 |
 | --- | --- |
-| 预览渲染安全策略 | `allowHtml: true`，白名单 `['style', 'iframe']` |
-| 首屏视图模式 | `split`（可在编辑 / 分屏 / 预览之间切换） |
-| 代码主题 | 8 套预设（GitHub、GitHub Dimmed、One、Vitesse、Catppuccin、Material、Rosé Pine、Everforest），工具栏切换，写入 localStorage |
-| 图表 / 文件预览资源 | abcjs、Graphviz、ECharts、JSZip、docx-preview、xlsx、pptx-preview 均使用包内固定地址 |
-| draw.io 资源目录 | 构建期常量 `DRAWIO_BASE_URL` |
+| Vue | `v-model` / `:model-value`，异步拉取后赋值 |
+| Web Component | `el.setAttribute('value', markdown)` |
+| iframe | `momark:init` 的 `markdown` 字段，或后续 `momark:setValue` |
 
-如果后台需要不同的安全策略或主题，建议不用现成编辑器，直接用下面的核心渲染能力自行组装。
+```vue
+<script setup lang="ts">
+import { onMounted, ref } from 'vue'
+import { MomarkEditor } from '@momark/editor'
+
+const markdown = ref('')
+const title = ref('')
+const loaded = ref(false)
+
+onMounted(async () => {
+  const post = await fetch('/api/posts/1').then((r) => r.json())
+  title.value = post.title
+  markdown.value = post.markdown
+  loaded.value = true
+})
+</script>
+
+<template>
+  <MomarkEditor v-if="loaded" v-model="markdown" :title="title" save-format="both" html-mode="sdk" />
+</template>
+```
+
+```html
+<!-- Web Component -->
+<momark-editor id="editor" save-format="both" html-mode="sdk"></momark-editor>
+<script type="module">
+  const post = await fetch('/api/posts/1').then((r) => r.json())
+  const editor = document.getElementById('editor')
+  editor.setAttribute('title', post.title)
+  editor.setAttribute('value', post.markdown)
+</script>
+```
+
+```js
+// iframe
+iframe.contentWindow.postMessage({
+  type: 'momark:init',
+  payload: {
+    markdown: post.markdown,
+    theme: 'light',
+    saveFormat: 'both',
+    htmlMode: 'sdk'
+  }
+}, '*')
+```
+
+### 5.2 注意事项
+
+- `modelValue` 是受控属性：文章加载完成后再赋值会覆盖编辑器里当前内容，所以只在首次加载完成后赋值，别在用户编辑期间回写。
+- 标题通过 `title` 传入；不传时标题栏中间留空。
+- 保存落库时 `markdown` 必存，`html` / `htmlBody` 按 `htmlMode` 决定，详见上一节的保存配置。
 
 ---
 
-## 6. 前台渲染 SDK（`@momark/sdk`）
+## 6. 渲染参数覆盖（`options` / `defaultMode`）
+
+原先写死的配置现在都能由接入方覆盖。`options` 的字段与 `MomarkOptions` 完全一致，会合并进预览、所见模式、导出和保存的每一次渲染。
+
+| 项目 | 配置方式 | 默认值 |
+| --- | --- | --- |
+| 预览渲染安全策略 | `options.allowHtml` / `options.htmlWhiteList` | `true` / `['style', 'iframe']` |
+| 首屏视图模式 | `defaultMode`（独立 prop，不在 `options` 里） | `split` |
+| 代码主题 | `options.codeTheme = { light, dark }` | 工具栏本地偏好优先；从未选过时用 `github` 对 |
+| 图表 / 文件预览资源 | `options.abcjsUrl`、`graphvizUrl`、`echartsUrl`、`jszipUrl`、`docxPreviewUrl`、`xlsxUrl`、`pptxPreviewUrl` | 包内固定地址 |
+| draw.io 资源目录 | `options.drawioBaseUrl`（如需换编辑器页再加 `drawioEditorUrl`） | 构建期常量 `DRAWIO_BASE_URL` |
+| 语法开关 | `options.extensions`、`breaks`、`math`、`highlight`、`sanitize`、`customRules` 等 | 与核心包一致 |
+
+```vue
+<MomarkEditor
+  v-model="markdown"
+  default-mode="preview"
+  :options="{
+    allowHtml: false,
+    codeTheme: { light: 'one-light', dark: 'one-dark-pro' },
+    drawioBaseUrl: '/static/drawio',
+    echartsUrl: '/static/echarts.min.js'
+  }"
+/>
+```
+
+注意两点：
+
+- 代码主题以用户在工具栏里的选择为最高优先级（写入 localStorage）；`options.codeTheme` 只作为「用户没选过」时的默认值。
+- 安全策略放宽后仍会经过净化层，白名单之外的标签照样会被过滤。
+
+Web Component 用 property 传对象：`el.renderOptions = { allowHtml: false }`，另有 `default-mode` attribute；iframe 在 `momark:init` 的 payload 里传 `options` 与 `defaultMode`。
+
+---
+
+## 7. 前台渲染 SDK（`@momark/sdk`）
 
 引入后会自动扫描并渲染 `[data-momark]` 节点，同时暴露 `window.Momark`。
 
-### 6.1 API
+### 7.1 API
 
 | API | 签名 | 说明 |
 | --- | --- | --- |
@@ -218,7 +328,7 @@ function save(payload: { id: string; title: string; markdown: string; html?: str
 
 `RenderResult` 字段：`html`、`toc`、`meta`、`frontmatter`、`stats`、`title`。
 
-### 6.2 自动渲染的 data 属性
+### 7.2 自动渲染的 data 属性
 
 | 属性 | 说明 |
 | --- | --- |
@@ -227,7 +337,7 @@ function save(payload: { id: string; title: string; markdown: string; html?: str
 | `data-markdown` | 直接内联 Markdown 原文 |
 | `data-momark="done"` | 渲染完成后自动写入的标记，避免重复渲染 |
 
-### 6.3 `MomarkOptions` 全量参数
+### 7.3 `MomarkOptions` 全量参数
 
 | 参数 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
@@ -267,7 +377,7 @@ function save(payload: { id: string; title: string; markdown: string; html?: str
 | `attrs` | 属性块 `{...}` |
 | `deflist` | 定义列表 |
 
-### 6.4 示例
+### 7.4 示例
 
 ```ts
 import { render } from '@momark/sdk'
@@ -281,7 +391,7 @@ await render('#article', '# 标题\n\n正文', {
 })
 ```
 
-### 6.5 核心包 `@momark/core`
+### 7.5 核心包 `@momark/core`
 
 | API | 签名 | 说明 |
 | --- | --- | --- |
@@ -306,11 +416,11 @@ await render('#article', '# 标题\n\n正文', {
 
 ---
 
-## 7. CSS 变量
+## 8. CSS 变量
 
 主题全部走 CSS 变量，在任意祖先选择器覆盖即可。
 
-### 7.1 前台阅读主题（`aemeath.css`）
+### 8.1 前台阅读主题（`aemeath.css`）
 
 | 变量 | 作用 |
 | --- | --- |
@@ -325,7 +435,7 @@ await render('#article', '# 标题\n\n正文', {
 | `--momark-radius` / `--momark-radius-sm` | 圆角 |
 | `--momark-sans` / `--momark-serif` / `--momark-mono` | 字体栈 |
 
-### 7.2 编辑器主题（`momark.css`）
+### 8.2 编辑器主题（`momark.css`）
 
 | 变量 | 作用 |
 | --- | --- |
@@ -343,7 +453,7 @@ await render('#article', '# 标题\n\n正文', {
 
 ---
 
-## 8. 本地持久化键
+## 9. 本地持久化键
 
 编辑器会把用户偏好写进 localStorage，清掉即可恢复默认：
 
@@ -357,7 +467,7 @@ await render('#article', '# 标题\n\n正文', {
 
 ---
 
-## 9. 快速选型建议
+## 10. 快速选型建议
 
 - 只要读写 Markdown、上传文件：用 Vue / Web Component，配 `upload` + `save` 足够。
 - 需要完全隔离或非 JS 后台：走 iframe，宿主处理 `upload-request` 与 `save`。

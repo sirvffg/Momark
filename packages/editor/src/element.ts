@@ -2,8 +2,15 @@ import 'katex/dist/katex.min.css'
 import '@momark/theme/momark.css'
 import '@momark/theme/aemeath.css'
 import { createApp, h, reactive, type App } from 'vue'
+import type { MomarkOptions } from '@momark/core'
 import MomarkEditor from './MomarkEditor.vue'
-import type { MomarkSaveFormat, MomarkSavePayload, MomarkUploadHandler } from './types'
+import type {
+  MomarkHtmlMode,
+  MomarkSaveFormat,
+  MomarkSavePayload,
+  MomarkUploadHandler,
+  MomarkViewMode
+} from './types'
 
 const STYLE = 'display:block;width:100%;height:100%;min-height:620px;'
 
@@ -16,7 +23,7 @@ export function defineMomarkElement(tagName = 'momark-editor'): void {
 
   class MomarkEditorElement extends HTMLElement {
     static get observedAttributes(): string[] {
-      return ['value', 'theme', 'title', 'save-format']
+      return ['value', 'theme', 'title', 'save-format', 'html-mode', 'default-mode']
     }
 
     private app: App | null = null
@@ -25,13 +32,36 @@ export function defineMomarkElement(tagName = 'momark-editor'): void {
       theme: 'light' | 'dark' | 'auto'
       title: string
       saveFormat: MomarkSaveFormat
+      htmlMode: MomarkHtmlMode
+      defaultMode: MomarkViewMode
+      options?: Partial<MomarkOptions>
       upload?: MomarkUploadHandler
     }>({
       value: '',
       theme: 'auto',
       title: '',
-      saveFormat: 'md'
+      saveFormat: 'md',
+      htmlMode: 'both',
+      defaultMode: 'split'
     })
+
+    /** 渲染参数覆盖：el.options = { allowHtml: false, codeTheme: {...} } */
+    set renderOptions(value: Partial<MomarkOptions> | undefined) {
+      this.state.options = value
+    }
+
+    get renderOptions(): Partial<MomarkOptions> | undefined {
+      return this.state.options
+    }
+
+    /** HTML 生成方式：el.htmlMode = 'single' | 'sdk' | 'both' */
+    set htmlMode(value: MomarkHtmlMode) {
+      this.state.htmlMode = value
+    }
+
+    get htmlMode(): MomarkHtmlMode {
+      return this.state.htmlMode
+    }
 
     /** 保存内容格式：el.saveFormat = 'md' | 'html' | 'both' */
     set saveFormat(value: MomarkSaveFormat) {
@@ -57,6 +87,9 @@ export function defineMomarkElement(tagName = 'momark-editor'): void {
       this.state.title = this.getAttribute('title') ?? ''
       this.state.saveFormat =
         (this.getAttribute('save-format') as MomarkSaveFormat | null) || 'md'
+      this.state.htmlMode = (this.getAttribute('html-mode') as MomarkHtmlMode | null) || 'both'
+      this.state.defaultMode =
+        (this.getAttribute('default-mode') as MomarkViewMode | null) || 'split'
 
       const mountPoint = document.createElement('div')
       mountPoint.setAttribute('style', STYLE)
@@ -70,6 +103,9 @@ export function defineMomarkElement(tagName = 'momark-editor'): void {
             theme: element.state.theme,
             title: element.state.title,
             saveFormat: element.state.saveFormat,
+            htmlMode: element.state.htmlMode,
+            defaultMode: element.state.defaultMode,
+            options: element.state.options,
             upload: element.state.upload,
             'onUpdate:modelValue': (markdown: string) => {
               element.state.value = markdown
@@ -108,6 +144,12 @@ export function defineMomarkElement(tagName = 'momark-editor'): void {
       }
       if (name === 'save-format') {
         this.state.saveFormat = (value as MomarkSaveFormat | null) || 'md'
+      }
+      if (name === 'html-mode') {
+        this.state.htmlMode = (value as MomarkHtmlMode | null) || 'both'
+      }
+      if (name === 'default-mode') {
+        this.state.defaultMode = (value as MomarkViewMode | null) || 'split'
       }
     }
 

@@ -38,6 +38,9 @@ export interface MomarkWindowGeometry {
 /** 保存内容格式：markdown / 渲染后的完整 HTML / 两者都要 */
 export type MomarkSaveFormat = 'md' | 'html' | 'both'
 
+/** HTML 生成方式：single 只给烘焙好的单文件文档；sdk 只给待增强的正文片段；both 两个都给 */
+export type MomarkHtmlMode = 'single' | 'sdk' | 'both'
+
 export interface MomarkEditorProps {
   modelValue?: string
   theme?: 'light' | 'dark' | 'auto'
@@ -47,12 +50,16 @@ export interface MomarkEditorProps {
   upload?: MomarkUploadHandler
   /** 点保存时回传的内容格式，默认只回 markdown */
   saveFormat?: MomarkSaveFormat
+  /** HTML 生成方式，默认 both：同时给单文件 html 和待增强的 htmlBody */
+  htmlMode?: MomarkHtmlMode
 }
 
 export interface MomarkSavePayload {
   id: string
   title: string
   markdown: string
-  /** saveFormat 为 html / both 时提供，完整可直接保存的 HTML 文档 */
+  /** saveFormat 为 html / both 时提供，完整可直接保存的 HTML 文档（图表已静态化） */
   html?: string
+  /** saveFormat 为 html / both 时提供，仅正文片段；图表保留占位结构，适合存库后由 @momark/sdk 的 enhance 挂载 */
+  htmlBody?: string
 }

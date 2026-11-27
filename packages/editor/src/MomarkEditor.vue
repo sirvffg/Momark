@@ -12,6 +12,8 @@
           :placeholder="placeholder"
           :upload="upload"
           :save-format="saveFormat"
+          :html-mode="htmlMode"
+          :options="options"
           @save="save"
           @patch="patchState"
           @update:content="updateContent"
@@ -23,9 +25,11 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch, type PropType } from 'vue'
+import type { MomarkOptions } from '@momark/core'
 import EditorWindow from './EditorWindow.vue'
 import type {
   MomarkDocument,
+  MomarkHtmlMode,
   MomarkSaveFormat,
   MomarkSavePayload,
   MomarkUploadHandler,
@@ -39,7 +43,12 @@ const props = defineProps({
   title: { type: String, default: '' },
   placeholder: { type: String, default: '从这里开始书写…' },
   upload: { type: Function as PropType<MomarkUploadHandler>, default: undefined },
-  saveFormat: { type: String as PropType<MomarkSaveFormat>, default: 'md' }
+  saveFormat: { type: String as PropType<MomarkSaveFormat>, default: 'md' },
+  htmlMode: { type: String as PropType<MomarkHtmlMode>, default: 'both' },
+  /** 覆盖预览 / 导出的渲染参数（安全策略、代码主题、图表资源地址等） */
+  options: { type: Object as PropType<Partial<MomarkOptions>>, default: undefined },
+  /** 首屏视图模式，默认分屏 */
+  defaultMode: { type: String as PropType<MomarkViewMode>, default: 'split' }
 })
 
 const emit = defineEmits(['update:modelValue', 'change', 'save'])
@@ -61,7 +70,7 @@ const state = reactive<MomarkWindowState>({
   width: 0,
   height: 0,
   z: 1,
-  mode: 'split',
+  mode: props.defaultMode,
   open: true,
   minimized: false,
   maximized: true,
@@ -89,13 +98,14 @@ function updateContent(text: string): void {
   if (doc.content !== text) doc.content = text
 }
 
-function save(payload: { markdown: string; html?: string }): void {
+function save(payload: { markdown: string; html?: string; htmlBody?: string }): void {
   const result: MomarkSavePayload = {
     id: doc.id,
     title: title.value || 'Momark',
     markdown: payload.markdown
   }
   if (payload.html !== undefined) result.html = payload.html
+  if (payload.htmlBody !== undefined) result.htmlBody = payload.htmlBody
   emit('save', result)
 }
 

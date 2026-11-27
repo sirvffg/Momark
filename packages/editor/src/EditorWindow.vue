@@ -937,7 +937,7 @@ import {
   Printer
 } from 'lucide-vue-next'
 import { editDrawio, enhance, getMomark } from '@momark/core'
-import type { MomarkStats } from '@momark/core'
+import type { MomarkEnhanceOptions, MomarkOptions, MomarkStats } from '@momark/core'
 import { createDrawioImageMarkdown, replaceDrawioBlock, replaceDrawioImage } from './drawio'
 import { DRAWIO_BASE_URL } from './drawio-assets'
 import { ABCJS_URL } from './abcjs-asset'
@@ -950,6 +950,7 @@ import ColorPicker from './ColorPicker.vue'
 import Toc from './Toc.vue'
 import type {
   MomarkDocument,
+  MomarkHtmlMode,
   MomarkSaveFormat,
   MomarkUploadHandler,
   MomarkUploadKind,
@@ -964,7 +965,9 @@ const props = defineProps({
   active: { type: Boolean, default: false },
   placeholder: { type: String, default: '从这里开始书写…' },
   upload: { type: Function as PropType<MomarkUploadHandler>, default: undefined },
-  saveFormat: { type: String as PropType<MomarkSaveFormat>, default: 'md' }
+  saveFormat: { type: String as PropType<MomarkSaveFormat>, default: 'md' },
+  htmlMode: { type: String as PropType<MomarkHtmlMode>, default: 'both' },
+  options: { type: Object as PropType<Partial<MomarkOptions>>, default: undefined }
 })
 
 const emit = defineEmits([
@@ -1545,6 +1548,59 @@ function currentCodeThemePair(): { light: string; dark: string } {
   return { light: pair.light, dark: pair.dark }
 }
 
+/** 用户是否在工具栏里手动选过代码主题（选过就以本地偏好为准） */
+function hasStoredCodeTheme(): boolean {
+  if (typeof window === 'undefined') return false
+  try {
+    return window.localStorage.getItem(CODE_THEME_KEY) !== null
+  } catch {
+    return false
+  }
+}
+
+/** 编辑器渲染参数：宿主 options 覆盖内置默认值，extra 优先级最高 */
+function resolveRenderOptions(extra: Partial<MomarkOptions> = {}): MomarkOptions {
+  const base = props.options ?? {}
+  const pair =
+    base.codeTheme && !hasStoredCodeTheme()
+      ? { ...currentCodeThemePair(), ...base.codeTheme }
+      : currentCodeThemePair()
+  return {
+    allowHtml: true,
+    // 编辑器信任作者输入：放行 style 注入与 iframe 嵌入，其余危险标签仍被净化层拦截
+    htmlWhiteList: ['style', 'iframe'],
+    drawioBaseUrl: DRAWIO_BASE_URL,
+    abcjsUrl: ABCJS_URL,
+    graphvizUrl: GRAPHVIZ_URL,
+    echartsUrl: ECHARTS_URL,
+    jszipUrl: JSZIP_URL,
+    docxPreviewUrl: DOCX_PREVIEW_URL,
+    xlsxUrl: XLSX_URL,
+    pptxPreviewUrl: PPTX_PREVIEW_URL,
+    ...base,
+    ...extra,
+    codeTheme: pair
+  }
+}
+
+/** enhance 只认资源地址与 drawio 编辑开关 */
+function resolveEnhanceOptions(
+  extra: Partial<MomarkEnhanceOptions> = {}
+): MomarkEnhanceOptions {
+  const base = props.options ?? {}
+  return {
+    drawioBaseUrl: base.drawioBaseUrl ?? DRAWIO_BASE_URL,
+    abcjsUrl: base.abcjsUrl ?? ABCJS_URL,
+    graphvizUrl: base.graphvizUrl ?? GRAPHVIZ_URL,
+    echartsUrl: base.echartsUrl ?? ECHARTS_URL,
+    jszipUrl: base.jszipUrl ?? JSZIP_URL,
+    docxPreviewUrl: base.docxPreviewUrl ?? DOCX_PREVIEW_URL,
+    xlsxUrl: base.xlsxUrl ?? XLSX_URL,
+    pptxPreviewUrl: base.pptxPreviewUrl ?? PPTX_PREVIEW_URL,
+    ...extra
+  }
+}
+
 /** 仿 Cherry：目录展开/收起模型存入 localStorage；默认与官网一致为收起刻度条 */
 function readTocModel(): boolean {
   if (typeof window === 'undefined') return true
@@ -2014,50 +2070,24 @@ function patchPreviewDom(nextHtml: string): void {
 /** 所见模式的单块渲染：与预览共用 core 管线（Shiki 代码高亮 / mermaid 等图表） */
 async function renderWysiwygBlock(source: string): Promise<string> {
   const instance = await renderer
-  const result = await instance.render(source, {
-    drawioEditable: false,
-    codeTheme: currentCodeThemePair(),
-    drawioBaseUrl: DRAWIO_BASE_URL,
-    abcjsUrl: ABCJS_URL,
-    graphvizUrl: GRAPHVIZ_URL,
-    echartsUrl: ECHARTS_URL,
-    jszipUrl: JSZIP_URL,
-    docxPreviewUrl: DOCX_PREVIEW_URL,
-    xlsxUrl: XLSX_URL,
-    pptxPreviewUrl: PPTX_PREVIEW_URL
-  })
+  const result = await instance.render(
+    source,
+    resolveRenderOptions({ drawioEditable: false })
+  )
   return result.html
 }
 
 function enhanceWysiwygBlock(root: HTMLElement): void {
-  enhance(root, {
-    drawioEditable: false,
-    drawioBaseUrl: DRAWIO_BASE_URL,
-    abcjsUrl: ABCJS_URL,
-    graphvizUrl: GRAPHVIZ_URL,
-    echartsUrl: ECHARTS_URL,
-    jszipUrl: JSZIP_URL,
-    docxPreviewUrl: DOCX_PREVIEW_URL,
-    xlsxUrl: XLSX_URL,
-    pptxPreviewUrl: PPTX_PREVIEW_URL
-  })
+  enhance(root, resolveEnhanceOptions({ drawioEditable: false }))
 }
 
 async function refreshPreview(): Promise<void> {
   const instance = await renderer
   // 只有后台编辑器允许点击编辑 draw.io 图表，前台渲染不显示编辑入口
-  const result = await instance.render(props.doc.content, {
-    drawioEditable: true,
-    codeTheme: currentCodeThemePair(),
-    drawioBaseUrl: DRAWIO_BASE_URL,
-    abcjsUrl: ABCJS_URL,
-    graphvizUrl: GRAPHVIZ_URL,
-    echartsUrl: ECHARTS_URL,
-    jszipUrl: JSZIP_URL,
-    docxPreviewUrl: DOCX_PREVIEW_URL,
-    xlsxUrl: XLSX_URL,
-    pptxPreviewUrl: PPTX_PREVIEW_URL
-  })
+  const result = await instance.render(
+    props.doc.content,
+    resolveRenderOptions({ drawioEditable: true })
+  )
   // 重渲染会把预览滚动位置顶回顶部，先记下来，渲染完再放回去，避免输入时预览上下抽动
   const previewPane = previewPaneEl.value
   const keepScrollTop = previewPane?.scrollTop ?? 0
@@ -2075,17 +2105,7 @@ async function refreshPreview(): Promise<void> {
     applyScroll(previewPane, keepScrollTop)
   }
   if (previewEl.value && previewEl.value.clientWidth > 0) {
-    enhance(previewEl.value, {
-      drawioEditable: true,
-      drawioBaseUrl: DRAWIO_BASE_URL,
-      abcjsUrl: ABCJS_URL,
-      graphvizUrl: GRAPHVIZ_URL,
-      echartsUrl: ECHARTS_URL,
-      jszipUrl: JSZIP_URL,
-      docxPreviewUrl: DOCX_PREVIEW_URL,
-      xlsxUrl: XLSX_URL,
-      pptxPreviewUrl: PPTX_PREVIEW_URL
-    })
+    enhance(previewEl.value, resolveEnhanceOptions({ drawioEditable: true }))
   }
   updateTocCurrent()
 }
@@ -3806,22 +3826,30 @@ function currentExportTheme(): 'light' | 'dark' {
   return themed.getAttribute('data-theme') === 'dark' ? 'dark' : 'light'
 }
 
-/** 用和预览一致的管线渲染出可独立打开的完整 HTML 文档 */
-async function buildExportHtml(theme: 'light' | 'dark'): Promise<{ title: string; html: string }> {
+/** 导出 / 保存共用的渲染参数 */
+function exportRenderOptions(): MomarkOptions {
+  return resolveRenderOptions({ drawioEditable: false })
+}
+
+/** 只渲染正文，不做图表增强：结果可直接存库，交由前台 SDK 的 enhance 挂载图表 */
+async function renderHtmlBody(): Promise<{ title: string; htmlBody: string }> {
   const instance = await renderer
-  const result = await instance.render(props.doc.content, {
-    drawioEditable: false,
-    codeTheme: currentCodeThemePair(),
-    drawioBaseUrl: DRAWIO_BASE_URL,
-    abcjsUrl: ABCJS_URL,
-    graphvizUrl: GRAPHVIZ_URL,
-    echartsUrl: ECHARTS_URL,
-    jszipUrl: JSZIP_URL,
-    docxPreviewUrl: DOCX_PREVIEW_URL,
-    xlsxUrl: XLSX_URL,
-    pptxPreviewUrl: PPTX_PREVIEW_URL
-  })
+  const result = await instance.render(props.doc.content, exportRenderOptions())
+  return {
+    title: props.doc.title.trim() || result.title || 'Momark',
+    htmlBody: result.html
+  }
+}
+
+/** 用和预览一致的管线渲染出可独立打开的完整 HTML 文档 */
+async function buildExportHtml(
+  theme: 'light' | 'dark'
+): Promise<{ title: string; html: string; htmlBody: string }> {
+  const instance = await renderer
+  const result = await instance.render(props.doc.content, exportRenderOptions())
   const title = props.doc.title.trim() || result.title || 'Momark'
+  // 原始正文片段：图表仍是可被 enhance 挂载的占位结构，适合存库后由前台 SDK 渲染
+  const htmlBody = result.html
 
   // 离屏渲染一遍：先让 Mermaid / ECharts 等异步出图，再把图整体烘焙成静态图片
   const host = document.createElement('div')
@@ -3832,17 +3860,7 @@ async function buildExportHtml(theme: 'light' | 'dark'): Promise<{ title: string
   document.body.appendChild(host)
   let content = result.html
   try {
-    enhance(host, {
-      drawioEditable: false,
-      drawioBaseUrl: DRAWIO_BASE_URL,
-      abcjsUrl: ABCJS_URL,
-      graphvizUrl: GRAPHVIZ_URL,
-      echartsUrl: ECHARTS_URL,
-      jszipUrl: JSZIP_URL,
-      docxPreviewUrl: DOCX_PREVIEW_URL,
-      xlsxUrl: XLSX_URL,
-      pptxPreviewUrl: PPTX_PREVIEW_URL
-    })
+    enhance(host, resolveEnhanceOptions({ drawioEditable: false }))
     await waitForMedia(host)
     bakeChartCanvases(host)
     content = host.innerHTML
@@ -3876,7 +3894,7 @@ body { margin: 0; padding: 40px 20px; background: var(--momark-bg, #fff); }
 <article class="momark-prose">${content}</article>
 </body>
 </html>`
-  return { title, html }
+  return { title, html, htmlBody }
 }
 
 function exportMarkdown(): void {
@@ -3899,17 +3917,29 @@ async function exportHtml(): Promise<void> {
 
 /* ---------- 保存 ---------- */
 
-/** 按 saveFormat 决定保存回调里带 markdown、HTML 还是两者 */
+/** 按 saveFormat + htmlMode 决定保存回调里带哪些内容 */
 async function handleSave(): Promise<void> {
   const format = props.saveFormat
   if (format !== 'html' && format !== 'both') {
     emit('save', { markdown: props.doc.content })
     return
   }
-  statusText.value = '正在生成 HTML…'
+  const mode = props.htmlMode
+  statusText.value = mode === 'sdk' ? '正在生成 HTML 片段…' : '正在生成 HTML…'
   try {
-    const { html } = await buildExportHtml(currentExportTheme())
-    emit('save', { markdown: props.doc.content, html })
+    if (mode === 'sdk') {
+      // 单一模式：只出待增强的正文片段，跳过图表烘焙，保存更快
+      const { htmlBody } = await renderHtmlBody()
+      emit('save', { markdown: props.doc.content, htmlBody })
+    } else {
+      const { html, htmlBody } = await buildExportHtml(currentExportTheme())
+      emit(
+        'save',
+        mode === 'single'
+          ? { markdown: props.doc.content, html }
+          : { markdown: props.doc.content, html, htmlBody }
+      )
+    }
     statusText.value = '已保存'
   } catch {
     statusText.value = '保存失败：HTML 生成出错'
@@ -3966,18 +3996,7 @@ function bakeChartCanvases(root: HTMLElement): void {
 /** 离屏渲染浅色版正文，截图成一张长画布供 PDF 分页 */
 async function capturePdfCanvas(): Promise<HTMLCanvasElement> {
   const instance = await renderer
-  const result = await instance.render(props.doc.content, {
-    drawioEditable: false,
-    codeTheme: currentCodeThemePair(),
-    drawioBaseUrl: DRAWIO_BASE_URL,
-    abcjsUrl: ABCJS_URL,
-    graphvizUrl: GRAPHVIZ_URL,
-    echartsUrl: ECHARTS_URL,
-    jszipUrl: JSZIP_URL,
-    docxPreviewUrl: DOCX_PREVIEW_URL,
-    xlsxUrl: XLSX_URL,
-    pptxPreviewUrl: PPTX_PREVIEW_URL
-  })
+  const result = await instance.render(props.doc.content, exportRenderOptions())
 
   const host = document.createElement('div')
   host.className = 'momark-prose'
@@ -3989,17 +4008,7 @@ async function capturePdfCanvas(): Promise<HTMLCanvasElement> {
   document.body.appendChild(host)
 
   try {
-    enhance(host, {
-      drawioEditable: false,
-      drawioBaseUrl: DRAWIO_BASE_URL,
-      abcjsUrl: ABCJS_URL,
-      graphvizUrl: GRAPHVIZ_URL,
-      echartsUrl: ECHARTS_URL,
-      jszipUrl: JSZIP_URL,
-      docxPreviewUrl: DOCX_PREVIEW_URL,
-      xlsxUrl: XLSX_URL,
-      pptxPreviewUrl: PPTX_PREVIEW_URL
-    })
+    enhance(host, resolveEnhanceOptions({ drawioEditable: false }))
     await waitForMedia(host)
     const { default: html2canvas } = await import('html2canvas-pro')
     const shot = html2canvas(host, {
@@ -4067,7 +4076,9 @@ watch(
   async (active) => {
     if (!active) return
     await nextTick()
-    if (previewEl.value && previewEl.value.clientWidth > 0) enhance(previewEl.value)
+    if (previewEl.value && previewEl.value.clientWidth > 0) {
+      enhance(previewEl.value, resolveEnhanceOptions({ drawioEditable: true }))
+    }
     remeasure()
   }
 )
@@ -4083,7 +4094,9 @@ watch(
     await nextTick()
     bindToolbarObserver()
     await nextTick()
-    if (previewEl.value && previewEl.value.clientWidth > 0) enhance(previewEl.value)
+    if (previewEl.value && previewEl.value.clientWidth > 0) {
+      enhance(previewEl.value, resolveEnhanceOptions({ drawioEditable: true }))
+    }
     remeasure()
     // 隐藏侧的量高结果不可用，切换后必须重新采集锚点
     invalidateScrollAnchors()
