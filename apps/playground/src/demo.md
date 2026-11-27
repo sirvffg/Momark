@@ -575,6 +575,16 @@ const answer: number = 42
 
 <audio src="" controls></audio>
 
+[测试.docx](/@fs/测试.docx)
+
+[测试.pdf](/@fs/测试.pdf)
+
+[测试.xlsx](/@fs/测试.xlsx)
+
+[测试.pptx](/@fs/测试.pptx)
+
+[测试.exe](/@fs/测试.exe)
+
 ### 12. 表情、转义与属性
 
 **表情**：支持 emoji 短代码 `:smile:` → :smile:、`:rocket:` → :rocket:、`:tada:` → :tada:，也可以直接粘贴字符。

@@ -4,3 +4,4 @@ export type { ReadingOptions, DrawioEditOptions, DrawioEditResult } from './rend
 export { splitFrontmatter } from './frontmatter'
 export { countStats } from './stats'
 export { slugify } from './slugger'
+export { emojiDefs } from './renderer'

@@ -1231,6 +1231,10 @@
   contain: inline-size;
   /* 编辑器是 white-space: pre-wrap，继承进来会让块内 HTML 的换行符各撑出一个空行 */
   white-space: normal;
+  /* 块内首末子元素的外边距（如 ::: center 容器里的 <p>）会穿透外层盒子塌陷到块外，
+     视觉上占了高度却不进 CodeMirror 的量高，导致后续行点击整体错位一行。
+     用 flow-root 建立独立格式化上下文，把塌陷的边距包进块盒，量高才能与视觉一致 */
+  display: flow-root;
 }
 .cm-editor .momark-wys-rendered > :first-child { margin-top: 0; }
 .cm-editor .momark-wys-rendered > :last-child { margin-bottom: 0; }
@@ -1450,7 +1454,8 @@
 }
 .cm-editor .cm-line.momark-wys-img-line { text-align: center; }
 .cm-editor .cm-line.momark-wys-img-gap-before { padding-bottom: 25.6px; }
-.cm-editor .cm-line.momark-wys-img-gap-after { padding-top: 25.6px; }
+/* 图片底边距落在图片行自身：点击图片下方的留白仍归属图片行，不会被判定成下一行 */
+.cm-editor .cm-line.momark-wys-img-gap-after { padding-bottom: 25.6px; }
 .cm-editor .momark-wys-math { font-size: 1.02em; }
 .cm-editor .momark-wys-math--block { display: block; margin: 27.2px 0; padding: .2em 0; text-align: center; overflow-x: auto; overflow-y: hidden; contain: inline-size; }
 .cm-editor .momark-wys-math .katex-display { margin: 0; }

@@ -4,6 +4,9 @@ import attrs from 'markdown-it-attrs'
 import container from 'markdown-it-container'
 import deflist from 'markdown-it-deflist'
 import { full as emoji } from 'markdown-it-emoji'
+// markdown-it-emoji 的 full 词表（名称 → 字符），向外导出供所见模式复用同一份数据
+// @ts-expect-error 该子路径没有类型声明
+import emojiDefs from 'markdown-it-emoji/lib/data/full.mjs'
 import footnote from 'markdown-it-footnote'
 import linkAttributes from 'markdown-it-link-attributes'
 import mark from 'markdown-it-mark'
@@ -33,6 +36,9 @@ import type {
   ResolvedOptions,
   TocItem
 } from './types'
+
+/** markdown-it-emoji 的 full 词表：`:name:` → emoji 字符 */
+export { emojiDefs }
 
 const CALLOUT_LABELS: Record<string, string> = {
   note: '注意',
