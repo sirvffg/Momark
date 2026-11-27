@@ -106,17 +106,17 @@
         </button>
         <button
           type="button"
-          :class="{ 'is-active': state.mode === 'wysiwyg' }"
-          @click.stop="emit('patch', { mode: 'wysiwyg' })"
-        >
-          所见
-        </button>
-        <button
-          type="button"
           :class="{ 'is-active': state.mode === 'split' }"
           @click.stop="emit('patch', { mode: 'split' })"
         >
           分屏
+        </button>
+        <button
+          type="button"
+          :class="{ 'is-active': state.mode === 'wysiwyg' }"
+          @click.stop="emit('patch', { mode: 'wysiwyg' })"
+        >
+          所见
         </button>
         <button
           type="button"
@@ -885,7 +885,7 @@ import { GRAPHVIZ_URL } from './graphviz-asset'
 import { ECHARTS_URL } from './echarts-asset'
 import { JSZIP_URL, DOCX_PREVIEW_URL, XLSX_URL, PPTX_PREVIEW_URL } from './preview-assets'
 import { collapseLongData } from './fold'
-import { wysiwyg } from './wysiwyg'
+import { wysiwyg, accordionExt, setWysiwygRenderers, clearWysiwygRenderCache } from './wysiwyg'
 import ColorPicker from './ColorPicker.vue'
 import Toc from './Toc.vue'
 import type {
@@ -1459,6 +1459,9 @@ function pickCodeTheme(id: string): void {
     /* 本地存储不可用时忽略 */
   }
   codeMenuOpen.value = false
+  // 所见模式下的代码块按主题缓存了高亮 HTML，换主题要清缓存并重建装饰
+  clearWysiwygRenderCache()
+  if (props.state.mode === 'wysiwyg') applyWysiwygMode('wysiwyg')
   void refreshPreview()
 }
 
@@ -1889,6 +1892,38 @@ function patchPreviewDom(nextHtml: string): void {
   root.replaceChildren(fragment)
 }
 
+/** 所见模式的单块渲染：与预览共用 core 管线（Shiki 代码高亮 / mermaid 等图表） */
+async function renderWysiwygBlock(source: string): Promise<string> {
+  const instance = await renderer
+  const result = await instance.render(source, {
+    drawioEditable: false,
+    codeTheme: currentCodeThemePair(),
+    drawioBaseUrl: DRAWIO_BASE_URL,
+    abcjsUrl: ABCJS_URL,
+    graphvizUrl: GRAPHVIZ_URL,
+    echartsUrl: ECHARTS_URL,
+    jszipUrl: JSZIP_URL,
+    docxPreviewUrl: DOCX_PREVIEW_URL,
+    xlsxUrl: XLSX_URL,
+    pptxPreviewUrl: PPTX_PREVIEW_URL
+  })
+  return result.html
+}
+
+function enhanceWysiwygBlock(root: HTMLElement): void {
+  enhance(root, {
+    drawioEditable: false,
+    drawioBaseUrl: DRAWIO_BASE_URL,
+    abcjsUrl: ABCJS_URL,
+    graphvizUrl: GRAPHVIZ_URL,
+    echartsUrl: ECHARTS_URL,
+    jszipUrl: JSZIP_URL,
+    docxPreviewUrl: DOCX_PREVIEW_URL,
+    xlsxUrl: XLSX_URL,
+    pptxPreviewUrl: PPTX_PREVIEW_URL
+  })
+}
+
 async function refreshPreview(): Promise<void> {
   const instance = await renderer
   // 只有后台编辑器允许点击编辑 draw.io 图表，前台渲染不显示编辑入口
@@ -1959,6 +1994,7 @@ function onDrawioSave(event: Event): void {
 function mountEditor(): void {
   if (!editorEl.value) return
   view?.destroy()
+  setWysiwygRenderers(renderWysiwygBlock, enhanceWysiwygBlock)
   view = new EditorView({
     parent: editorEl.value,
     state: EditorState.create({
@@ -1980,7 +2016,9 @@ function mountEditor(): void {
         ]),
         basicSetup,
         markdownCompartment.of(
-          props.state.mode === 'wysiwyg' ? markdown({ base: markdownLanguage }) : markdown()
+          props.state.mode === 'wysiwyg'
+            ? markdown({ base: markdownLanguage, extensions: [accordionExt] })
+            : markdown()
         ),
         wysiwygCompartment.of(props.state.mode === 'wysiwyg' ? wysiwyg : []),
         syntaxHighlighting(markdownHighlight),
@@ -2020,7 +2058,9 @@ function applyWysiwygMode(mode: MomarkViewMode): void {
   view?.dispatch({
     effects: [
       wysiwygCompartment.reconfigure(on ? wysiwyg : []),
-      markdownCompartment.reconfigure(on ? markdown({ base: markdownLanguage }) : markdown())
+      markdownCompartment.reconfigure(
+        on ? markdown({ base: markdownLanguage, extensions: [accordionExt] }) : markdown()
+      )
     ]
   })
 }
@@ -3779,6 +3819,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   clearTimeout(previewTimer)
+  setWysiwygRenderers(null)
   if (syncFrame) cancelAnimationFrame(syncFrame)
   if (lineBarFrame) cancelAnimationFrame(lineBarFrame)
   document.removeEventListener('pointerdown', onDocumentPointerDown)

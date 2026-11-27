@@ -19,8 +19,44 @@ import {
   type Range,
   type Text
 } from '@codemirror/state'
+import type { Element, MarkdownConfig } from '@lezer/markdown'
 import type { SyntaxNodeRef } from '@lezer/common'
 import katex from 'katex'
+
+/* ---------- lezer 扩展：手风琴（+++ 标题 … +++，规则同 core accordionPlugin） ---------- */
+/**
+ * 不认识 +++ 时，lezer 会把它当段落开头，内部的嵌套代码块等会被吞进段落渲染成行内代码。
+ * 把 +++ 标题行和收尾 +++ 定义成独立块节点后，内部内容按正常 Markdown 块解析。
+ */
+const accordionExt: MarkdownConfig = {
+  defineNodes: [{ name: 'AccordionHead', block: true }, { name: 'AccordionMark' }],
+  parseBlock: [
+    {
+      name: 'Accordion',
+      parse(cx, line) {
+        const m = /^\+\+\+([ \t]*)(.*?)[ \t]*$/.exec(line.text.slice(line.pos))
+        if (!m) return false
+        const from = cx.lineStart + line.pos
+        if (m[2].length > 0) {
+          // 开始行：+++ 标题
+          const to = cx.lineStart + line.text.length
+          const titleFrom = from + 3 + m[1].length
+          const children: Element[] = [cx.elt('AccordionMark', from, from + 3)]
+          if (m[2].trim()) children.push(...cx.parser.parseInline(m[2], titleFrom))
+          cx.nextLine()
+          cx.addElement(cx.elt('AccordionHead', from, to, children))
+        } else {
+          // 收尾行：裸 +++
+          cx.nextLine()
+          cx.addElement(cx.elt('AccordionMark', from, from + 3))
+        }
+        return true
+      }
+    }
+  ]
+}
+
+export { accordionExt }
 
 /* ---------- 组件 ---------- */
 
@@ -279,6 +315,77 @@ function parseHlSpec(spec: string): {
   return { style, palette, fgMode, fsMode, align }
 }
 
+/** 单块渲染管线：由编辑器注入（与预览共用 core 的 Shiki / 图表渲染） */
+export type BlockRenderer = (markdown: string) => Promise<string>
+let renderBlockHook: BlockRenderer | null = null
+let enhanceBlockHook: ((root: HTMLElement) => void) | null = null
+/** 已渲染块的 HTML 缓存，避免每次重建装饰都重跑 Shiki / mermaid */
+const blockHtmlCache = new Map<string, string>()
+
+export function setWysiwygRenderers(
+  render: BlockRenderer | null,
+  enhance?: ((root: HTMLElement) => void) | null
+): void {
+  renderBlockHook = render
+  enhanceBlockHook = enhance ?? null
+  blockHtmlCache.clear()
+}
+
+export function clearWysiwygRenderCache(): void {
+  blockHtmlCache.clear()
+}
+
+/** 整块渲染：代码块出 Shiki 高亮、图表出图形，观感与预览一致 */
+class BlockRenderWidget extends WidgetType {
+  constructor(readonly source: string, readonly from: number) {
+    super()
+  }
+  eq(other: BlockRenderWidget) {
+    return other.source === this.source
+  }
+  get estimatedHeight() {
+    return 140
+  }
+  ignoreEvent() {
+    return false
+  }
+  toDOM(view: EditorView) {
+    const box = document.createElement('div')
+    box.className = 'momark-prose momark-wys-rendered'
+    // 点一下即把光标放进块首，装饰随之拆除、原样回显源码
+    box.addEventListener('mousedown', (event) => {
+      event.preventDefault()
+      view.focus()
+      view.dispatch({ selection: { anchor: this.from } })
+    })
+    const cached = blockHtmlCache.get(this.source)
+    const fill = (html: string): void => {
+      box.innerHTML = html
+      try {
+        enhanceBlockHook?.(box)
+      } catch {
+        /* 图表增强失败时保留代码原文 */
+      }
+      // 异步内容到位后让 CodeMirror 重新量高
+      EditorView.findFromDOM(box)?.requestMeasure()
+    }
+    if (cached != null) {
+      fill(cached)
+      return box
+    }
+    if (!renderBlockHook) {
+      box.removeAttribute('class')
+      box.textContent = this.source
+      return box
+    }
+    void renderBlockHook(this.source).then((html) => {
+      blockHtmlCache.set(this.source, html)
+      if (box.isConnected) fill(html)
+    })
+    return box
+  }
+}
+
 /** 块级占位：在行与行之间插入预览的块间距（margin 语义，行盒本身贴住文字） */
 class SpacerWidget extends WidgetType {
   constructor(readonly height: number) {
@@ -352,6 +459,23 @@ function buildDecorations(state: EditorState): DecorationSet {
   const nextBlank = (lineNo: number): boolean =>
     lineNo < doc.lines && /^\s*$/.test(doc.line(lineNo + 1).text)
 
+  // 手风琴（+++ 标题 … +++）：开合规则同 core accordionPlugin。
+  // 标题行渲染成 summary（三角 + 加粗 + 淡底），正文照常渲染，收尾 +++ 隐藏。
+  const accHead = new Set<number>()
+  const accTail = new Set<number>()
+  for (let i = 1, open = 0; i <= doc.lines; i++) {
+    const text = doc.line(i).text
+    if (!/^\+\+\+[ \t]*/.test(text)) continue
+    // 裸 +++ 一律当收尾；没有配对的开头时才当标题行
+    if (open && /^\+\+\+[ \t]*$/.test(text)) {
+      accTail.add(i)
+      open = 0
+    } else if (!open) {
+      open = i
+      accHead.add(i)
+    }
+  }
+
   tree.iterate({
     from: 0,
     to,
@@ -359,19 +483,48 @@ function buildDecorations(state: EditorState): DecorationSet {
       const name = node.name
 
       if (fmBoundary && node.to <= fmBoundary) return false
+      // 手风琴的标题行 / 收尾行由下面统一处理，这里不再生成装饰
+      const lineNo = doc.lineAt(node.from).number
+      if (accHead.has(lineNo) || accTail.has(lineNo)) return false
       if (name === 'FencedCode') {
         codeRanges.push({ from: node.from, to: node.to })
-        // 首尾行单独标类：首行承载语言标签与顶部内边距，尾行收底
+        // 光标在块内：整块原样显示 Markdown（``` 围栏、语言标记都不隐藏），方便直接改代码
+        if (selOverlaps(state, node.from, node.to)) return false
         const first = doc.lineAt(node.from).number
         const last = doc.lineAt(node.to).number
+        const firstLine = doc.line(first)
+        const lastLine = doc.line(last)
+        const source = state.sliceDoc(node.from, node.to)
+        const fenceInfo = /^`{3,}[ \t]*([^\s`]+)/.exec(firstLine.text)?.[1] ?? ''
+
+        // 带语言标记的围栏：整块交给 core 渲染（Shiki 高亮 / mermaid、echarts、graphviz、drawio 等图表）
+        if (renderBlockHook && fenceInfo) {
+          ranges.push(
+            Decoration.replace({
+              widget: new BlockRenderWidget(source, node.from),
+              block: true
+            }).range(firstLine.from, lastLine.to)
+          )
+          if (first > 1 && !prevBlank(first)) {
+            ranges.push(
+              Decoration.replace({ widget: new SpacerWidget(25.6), block: true }).range(firstLine.from)
+            )
+          }
+          if (last < doc.lines && !nextBlank(last)) {
+            ranges.push(
+              Decoration.replace({ widget: new SpacerWidget(25.6), block: true }).range(doc.line(last + 1).from)
+            )
+          }
+          return false
+        }
+
+        // 无语言（或光标在块内）：按行做代码观感，保留可编辑性
         for (let i = first; i <= last; i++) {
           const line = doc.line(i)
           const extra = i === first ? ' momark-wys-code-first' : i === last ? ' momark-wys-code-last' : ''
           ranges.push(Decoration.line({ class: `momark-wys-code${extra}` }).range(line.from))
         }
         // pre 的 1.6em 外边距走行间占位；紧邻空行时不再叠加
-        const firstLine = doc.line(first)
-        const lastLine = doc.line(last)
         if (first > 1 && !prevBlank(first)) {
           ranges.push(
             Decoration.replace({ widget: new SpacerWidget(25.6), block: true }).range(firstLine.from)
@@ -443,13 +596,20 @@ function buildDecorations(state: EditorState): DecorationSet {
                 : ''
           ranges.push(Decoration.line({ class: `${blockClass}${suffix}` }).range(line.from))
         }
-        // 隐藏 [!TYPE] 标记（不含 > 记号，避免与 QuoteMark 装饰重叠）；光标进入时回显
+        // 把 [!TYPE] 拆开处理：方括号和叹号直接隐藏，中间的类型名保留并套成小标签。
+        // 不用 widget——replace widget 在选区变化后会被 CodeMirror 丢掉且不重建（标签会凭空消失）
         if (alertMatch) {
           const markFrom = firstL.from + alertMatch[0].indexOf('[!')
           const markTo = firstL.from + alertMatch[0].length
-          if (!selOverlaps(state, markFrom, markTo)) {
-            ranges.push(Decoration.replace({}).range(markFrom, markTo))
-          }
+          const wordFrom = markFrom + 2
+          const wordTo = markTo - 1
+          ranges.push(Decoration.replace({}).range(markFrom, wordFrom))
+          ranges.push(Decoration.replace({}).range(wordTo, markTo))
+          ranges.push(
+            Decoration.mark({
+              class: `momark-wys-callout-label momark-wys-callout-label-${alertType}`
+            }).range(wordFrom, wordTo)
+          )
         }
         // 外边距走行间占位（callout 1.5em / 引用 1.4em）；紧邻空行时不再叠加
         const margin = alertType ? 24 : 22.4
@@ -619,7 +779,10 @@ function buildDecorations(state: EditorState): DecorationSet {
   // 未闭合围栏兜底：敲 ``` 的当下立即进入代码观感（lezer 要等闭合才给出节点）
   let fenceOpen = false
   for (let i = 1; i <= doc.lines; i++) {
+    // 标题行 / 收尾行不参与兜底扫描
+    if (accHead.has(i) || accTail.has(i)) continue
     const line = doc.line(i)
+    if (fmBoundary && line.from < fmBoundary) continue
     const m = /^\s{0,3}(```+|~~~+)/.exec(line.text)
     if (!m) continue
     if (!fenceOpen && !codeRanges.some((r) => r.from <= line.from && r.to >= line.to)) {
@@ -645,11 +808,12 @@ function buildDecorations(state: EditorState): DecorationSet {
     if (idx === -1) continue
     const close = line.text.indexOf('$$', idx + 2)
     if (close !== -1) {
-      // 单行块级公式
       const tex = line.text.slice(idx + 2, close)
       const from = line.from + idx
       const to = line.from + close + 2
-      if (tex.trim() && !selOverlaps(state, from, to)) {
+      // 单行块级公式：始终渲染（不随光标拆除——replace widget 被拆掉后
+      // CodeMirror 不会重建，公式会永久退回 $$ 源码）
+      if (tex.trim()) {
         ranges.push(Decoration.replace({ widget: new MathWidget(tex, true) }).range(from, to))
       }
       mathBlocks.push({ from: line.from, to: line.to })
@@ -662,7 +826,7 @@ function buildDecorations(state: EditorState): DecorationSet {
     const endLine = doc.line(j)
     const endIdx = endLine.text.indexOf('$$')
     const tex = doc.sliceString(line.from + idx + 2, endLine.from + endIdx)
-    if (tex.trim() && !selOverlaps(state, line.from, endLine.to)) {
+    if (tex.trim()) {
       ranges.push(
         Decoration.replace({ widget: new MathWidget(tex, true), block: true }).range(
           line.from,
@@ -691,7 +855,7 @@ function buildDecorations(state: EditorState): DecorationSet {
       if (/\d/.test(prev) && /\d/.test(next)) continue
       const from = line.from + m.index
       const to = from + m[0].length
-      if (selOverlaps(state, from, to)) continue
+      // 行内公式同样始终渲染，避免 replace widget 被光标拆掉后不再重建
       ranges.push(Decoration.replace({ widget: new MathWidget(tex, false) }).range(from, to))
     }
   }
@@ -742,6 +906,20 @@ function buildDecorations(state: EditorState): DecorationSet {
       ranges.push(Decoration.replace({}).range(from, from + 2))
       ranges.push(Decoration.replace({}).range(to - 2, to))
     }
+  }
+
+  // 手风琴标题 / 收尾：标题行隐藏 +++ 记号并套 summary 样式，收尾行整行隐藏
+  for (const n of accHead) {
+    const line = doc.line(n)
+    const head = /^\+\+\+[ \t]*/.exec(line.text)
+    if (!head) continue
+    ranges.push(Decoration.line({ class: 'momark-wys-acc-head' }).range(line.from))
+    ranges.push(Decoration.replace({}).range(line.from, line.from + head[0].length))
+  }
+  for (const n of accTail) {
+    const line = doc.line(n)
+    ranges.push(Decoration.replace({}).range(line.from, line.to))
+    ranges.push(Decoration.line({ class: 'momark-wys-acc-tail' }).range(line.from))
   }
 
   return RangeSet.of(ranges, true)
