@@ -3,7 +3,8 @@
    前台文章渲染：卡片、目录、代码框、提示块、双主题代码高亮
    ========================================================================== */
 
-:root {
+:root,
+[data-theme="light"] {
   color-scheme: light;
   --momark-hue: 210;
   --momark-primary: oklch(0.62 0.14 var(--momark-hue));

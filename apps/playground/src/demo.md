@@ -393,7 +393,7 @@ gantt
 
 图片示例：
 
-![Momark 文档配图](https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=modern%20minimal%20markdown%20editor%20interface%20on%20laptop%20screen%2C%20clean%20UI%2C%20soft%20light&image_size=landscape_16_9)
+![Momark 文档配图](https://www.bing.com/th?id=OHR.SunsetPoint_ZH-CN5737034685_1920x1080.jpg&rf=LaDigue_1920x1080.jpg&pid=hp)
 
 音视频与 iframe 的源码形式：
 
@@ -560,7 +560,7 @@ Markdown
 - 尖括号链接：`<https://github.com>` → <https://github.com>
 - 图片：`![替代文字](图片地址)`
 
-![Momark 示意图](https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=clean%20markdown%20document%20layout%20on%20a%20desk%2C%20warm%20light%2C%20top%20view&image_size=landscape_4_3)
+![Momark 示意图](https://www.bing.com/th?id=OHR.SchwarzwaldAutumn_ZH-CN6323627599_1920x1080.jpg&rf=LaDigue_1920x1080.jpg&pid=hp)
 
 外链会自动添加 `target="_blank"` 与安全属性；以文件扩展名结尾的独立链接会被渲染成文件卡片，其中 pdf、docx、xlsx、pptx 支持在线预览，其余格式提供下载。
 

@@ -52,7 +52,8 @@ export default defineConfig({
           if (assetInfo.name?.endsWith('.css')) return 'momark-editor.css'
           return 'assets/[name]-[hash][extname]'
         },
-        chunkFileNames: 'langs/[name].js',
+        chunkFileNames: (chunk) =>
+          chunk.name.startsWith('lang-') ? 'langs/[name].js' : 'assets/[name]-[hash].js',
         manualChunks(id) {
           const marker = '@shikijs/langs/'
           if (!id.includes(marker)) return undefined

@@ -380,6 +380,19 @@
             <component :is="tool.icon" :size="16" :stroke-width="2" />
           </button>
         </div>
+
+        <div class="momark-toolbar__group">
+          <button
+            class="momark-tool"
+            :class="{ 'is-active': dropdown === 'export', 'is-open': dropdown === 'export' }"
+            type="button"
+            aria-label="导出" data-tip="导出"
+            @click="toggleDropdown('export', $event)"
+          >
+            <Download :size="16" :stroke-width="2" />
+            <ChevronDown class="momark-tool__caret" :size="15" />
+          </button>
+        </div>
       </div>
 
       <!-- 悬浮滚动条：只覆盖可滚动区域（避开左侧固定组），不占布局高度 -->
@@ -407,7 +420,8 @@
             dropdown === 'graph' ||
             dropdown === 'layout' ||
             dropdown === 'fontsize' ||
-            dropdown === 'align',
+            dropdown === 'align' ||
+            dropdown === 'export',
           'momark-toolbar__panel--formula': dropdown === 'formula',
           // 字号 / 文件插入项较多，和代码语言一样限制高度滚动
           'momark-toolbar__panel--code':
@@ -487,6 +501,21 @@
           >
             <component :is="item.icon" :size="16" :stroke-width="2" />
             <span>{{ item.label }}</span>
+          </button>
+        </template>
+
+        <template v-else-if="dropdown === 'export'">
+          <button type="button" @click="exportMarkdown">
+            <FileDown :size="16" :stroke-width="2" />
+            <span>Markdown（.md）</span>
+          </button>
+          <button type="button" @click="exportHtml">
+            <FileCode2 :size="16" :stroke-width="2" />
+            <span>HTML（.html）</span>
+          </button>
+          <button type="button" @click="exportPdf">
+            <Printer :size="16" :stroke-width="2" />
+            <span>PDF（.pdf）</span>
           </button>
         </template>
 
@@ -901,7 +930,11 @@ import {
   FileType,
   Paperclip,
   Smartphone,
-  AppWindow
+  AppWindow,
+  Download,
+  FileDown,
+  FileCode2,
+  Printer
 } from 'lucide-vue-next'
 import { editDrawio, enhance, getMomark } from '@momark/core'
 import type { MomarkStats } from '@momark/core'
@@ -978,6 +1011,7 @@ type DropdownId =
   | 'table'
   | 'fontsize'
   | 'align'
+  | 'export'
 
 type InsertId =
   | 'image'
@@ -1868,19 +1902,33 @@ function canvasRect(): DOMRect | null {
   return canvas?.getBoundingClientRect() ?? null
 }
 
-/** 块的比对签名：只看标签和文本，data-line 这类行号属性变化不算内容变化 */
+/**
+ * 块的比对签名：按标签、属性、子节点递归序列化，data-line 这类行号属性变化不算内容变化。
+ * 不能只看 textContent：图片 src、链接 href、任务清单勾选状态都藏在子节点的属性里，
+ * 只比文本会让这些更新被误判成「块没变」，预览就一直停在旧内容。
+ */
 function previewNodeKey(node: Node): string {
-  const tag = node.nodeType === Node.ELEMENT_NODE ? (node as Element).tagName : `#${node.nodeType}`
-  let key = `${tag}\u0000${node.textContent ?? ''}`
-  // 任务清单的勾选状态不在 textContent 里：不带上它，patchPreviewDom 会以为块没变，
-  // 只同步顶层属性，内层复选框就永远停在旧状态（所见里打勾后预览不更新）
-  if (node.nodeType === Node.ELEMENT_NODE) {
-    const boxes = (node as Element).querySelectorAll('input[type="checkbox"]')
-    if (boxes.length) {
-      key += '\u0000' + Array.from(boxes, (box) => ((box as HTMLInputElement).checked ? '1' : '0')).join('')
-    }
+  if (node.nodeType !== Node.ELEMENT_NODE) {
+    return `#${node.nodeType}\u0000${node.textContent ?? ''}`
   }
-  return key
+  const el = node as Element
+  const parts: string[] = [`<${el.tagName}`]
+  for (const attr of Array.from(el.attributes)) {
+    // 行号随编辑行数变化，不代表块内容变了
+    if (attr.name === 'data-line') continue
+    parts.push(`\u0001${attr.name}=${attr.value}`)
+  }
+  parts.push('>')
+  for (const child of Array.from(el.childNodes)) parts.push(previewNodeKey(child))
+  parts.push(`</${el.tagName}>`)
+  return parts.join('')
+}
+
+/** 每个预览块插入时的原始渲染签名；增强层注入的属性（懒加载、缩放标记等）不参与比对 */
+const previewBlockKeys = new WeakMap<Node, string>()
+
+function storedPreviewKey(node: Node): string {
+  return previewBlockKeys.get(node) ?? previewNodeKey(node)
 }
 
 /** 求新旧块序列的公共子序列，用来定位哪些块可以原样保留 */
@@ -1933,9 +1981,11 @@ function patchPreviewDom(nextHtml: string): void {
   template.innerHTML = nextHtml
   const nextNodes = Array.from(template.content.childNodes)
   const oldNodes = Array.from(root.childNodes)
+  const nextKeys = nextNodes.map(previewNodeKey)
+  const oldKeys = oldNodes.map(storedPreviewKey)
   const pairs =
     oldNodes.length * nextNodes.length <= 250000
-      ? matchPreviewNodes(oldNodes.map(previewNodeKey), nextNodes.map(previewNodeKey))
+      ? matchPreviewNodes(oldKeys, nextKeys)
       : []
   // 结构完全对得上时只同步属性，节点一个都不动
   if (nextNodes.length === oldNodes.length && pairs.length === nextNodes.length) {
@@ -1949,6 +1999,7 @@ function patchPreviewDom(nextHtml: string): void {
     const oldIndex = matches.get(index)
     if (oldIndex === undefined) {
       fragment.appendChild(nextNodes[index])
+      previewBlockKeys.set(nextNodes[index], nextKeys[index])
       continue
     }
     const oldNode = oldNodes[oldIndex]
@@ -3708,6 +3759,272 @@ async function handleFiles(files: File[]): Promise<void> {
     } catch {
       statusText.value = '图片插入失败'
     }
+  }
+}
+
+/* ---------- 导出 ---------- */
+
+/** 导出文件名：取文稿标题，去掉文件系统不允许的字符 */
+function exportBaseName(): string {
+  const raw = props.doc.title.trim() || 'momark'
+  return raw.replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').slice(0, 80) || 'momark'
+}
+
+function downloadFile(filename: string, content: string, mime: string): void {
+  const url = URL.createObjectURL(new Blob([content], { type: mime }))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  link.click()
+  URL.revokeObjectURL(url)
+}
+
+/** 收集同源样式表内联进导出文件，离线打开也能保持排版 */
+function collectDocumentStyles(): string {
+  const chunks: string[] = []
+  for (const sheet of Array.from(document.styleSheets)) {
+    try {
+      for (const rule of Array.from(sheet.cssRules)) chunks.push(rule.cssText)
+    } catch {
+      // 跨域样式表读不到规则，跳过
+    }
+  }
+  return chunks.join('\n')
+}
+
+function escapeText(value: string): string {
+  return value.replace(
+    /[&<>"]/g,
+    (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[char] ?? char
+  )
+}
+
+function currentExportTheme(): 'light' | 'dark' {
+  const themed = windowEl.value?.closest('[data-theme]') ?? document.documentElement
+  return themed.getAttribute('data-theme') === 'dark' ? 'dark' : 'light'
+}
+
+/** 用和预览一致的管线渲染出可独立打开的完整 HTML 文档 */
+async function buildExportHtml(theme: 'light' | 'dark'): Promise<{ title: string; html: string }> {
+  const instance = await renderer
+  const result = await instance.render(props.doc.content, {
+    drawioEditable: false,
+    codeTheme: currentCodeThemePair(),
+    drawioBaseUrl: DRAWIO_BASE_URL,
+    abcjsUrl: ABCJS_URL,
+    graphvizUrl: GRAPHVIZ_URL,
+    echartsUrl: ECHARTS_URL,
+    jszipUrl: JSZIP_URL,
+    docxPreviewUrl: DOCX_PREVIEW_URL,
+    xlsxUrl: XLSX_URL,
+    pptxPreviewUrl: PPTX_PREVIEW_URL
+  })
+  const title = props.doc.title.trim() || result.title || 'Momark'
+
+  // 离屏渲染一遍：先让 Mermaid / ECharts 等异步出图，再把图整体烘焙成静态图片
+  const host = document.createElement('div')
+  host.className = 'momark-prose'
+  host.setAttribute('data-theme', theme)
+  host.style.cssText = 'position:fixed;left:-10000px;top:0;width:820px;padding:48px;'
+  host.innerHTML = result.html
+  document.body.appendChild(host)
+  let content = result.html
+  try {
+    enhance(host, {
+      drawioEditable: false,
+      drawioBaseUrl: DRAWIO_BASE_URL,
+      abcjsUrl: ABCJS_URL,
+      graphvizUrl: GRAPHVIZ_URL,
+      echartsUrl: ECHARTS_URL,
+      jszipUrl: JSZIP_URL,
+      docxPreviewUrl: DOCX_PREVIEW_URL,
+      xlsxUrl: XLSX_URL,
+      pptxPreviewUrl: PPTX_PREVIEW_URL
+    })
+    await waitForMedia(host)
+    bakeChartCanvases(host)
+    content = host.innerHTML
+  } finally {
+    host.remove()
+  }
+
+  const html = `<!doctype html>
+<html lang="zh-CN" data-theme="${theme}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${escapeText(title)}</title>
+<style>
+${collectDocumentStyles()}
+</style>
+<style>
+/* 内联的宿主样式里可能有 html/body{height:100%;overflow:hidden}，这里显式恢复滚动 */
+html, body { height: auto; min-height: 100%; overflow: visible; }
+body { margin: 0; padding: 40px 20px; background: var(--momark-bg, #fff); }
+.momark-prose { max-width: 820px; margin: 0 auto; }
+@page { margin: 16mm; }
+@media print {
+  body { padding: 0; background: #fff; }
+  .momark-prose { max-width: none; }
+  .momark-progress, .momark-backtop { display: none !important; }
+}
+</style>
+</head>
+<body>
+<article class="momark-prose">${content}</article>
+</body>
+</html>`
+  return { title, html }
+}
+
+function exportMarkdown(): void {
+  closeDropdown()
+  downloadFile(`${exportBaseName()}.md`, props.doc.content, 'text/markdown;charset=utf-8')
+  statusText.value = '已导出 Markdown'
+}
+
+async function exportHtml(): Promise<void> {
+  closeDropdown()
+  statusText.value = '正在导出 HTML…'
+  try {
+    const { title, html } = await buildExportHtml(currentExportTheme())
+    downloadFile(`${exportBaseName()}.html`, html, 'text/html;charset=utf-8')
+    statusText.value = `已导出 ${title}.html`
+  } catch {
+    statusText.value = '导出 HTML 失败'
+  }
+}
+
+/* ---------- PDF 生成 ---------- */
+
+/** 等待 enhance 里的 Mermaid / 简谱 / Graphviz / 图表异步入渲染完成 */
+async function waitForMedia(host: HTMLElement): Promise<void> {
+  const pendingSelector =
+    '.momark-mermaid__canvas:empty, .momark-abc__canvas:empty, .momark-graphviz__canvas:empty, .momark-chart__canvas:empty'
+  const deadline = Date.now() + 5000
+  while (Date.now() < deadline && host.querySelector(pendingSelector)) {
+    await new Promise((resolve) => window.setTimeout(resolve, 120))
+  }
+  // 远端图片可能一直不返回，整体限时，避免导出卡死
+  await Promise.race([
+    Promise.all(
+      Array.from(host.querySelectorAll('img')).map((image) =>
+        image.complete
+          ? Promise.resolve()
+          : new Promise<void>((resolve) => {
+              image.addEventListener('load', () => resolve(), { once: true })
+              image.addEventListener('error', () => resolve(), { once: true })
+            })
+      )
+    ),
+    new Promise((resolve) => window.setTimeout(resolve, 3000))
+  ])
+  await Promise.race([
+    document.fonts?.ready ?? Promise.resolve(),
+    new Promise((resolve) => window.setTimeout(resolve, 2000))
+  ])
+  // 给 SVG / canvas 的最后一帧留时间
+  await new Promise((resolve) => window.setTimeout(resolve, 120))
+}
+
+/** ECharts 画在 canvas 上，innerHTML 序列化会丢内容，这里转成 PNG；其余图表本身是 SVG，可直接内联 */
+function bakeChartCanvases(root: HTMLElement): void {
+  root.querySelectorAll<HTMLCanvasElement>('.momark-chart.is-rendered canvas').forEach((canvas) => {
+    try {
+      const image = document.createElement('img')
+      image.src = canvas.toDataURL('image/png')
+      image.alt = '图表'
+      image.style.cssText = 'display:block;max-width:100%;height:auto;margin:0 auto;'
+      canvas.replaceWith(image)
+    } catch {
+      // 单张转换失败就保留原 canvas
+    }
+  })
+}
+
+/** 离屏渲染浅色版正文，截图成一张长画布供 PDF 分页 */
+async function capturePdfCanvas(): Promise<HTMLCanvasElement> {
+  const instance = await renderer
+  const result = await instance.render(props.doc.content, {
+    drawioEditable: false,
+    codeTheme: currentCodeThemePair(),
+    drawioBaseUrl: DRAWIO_BASE_URL,
+    abcjsUrl: ABCJS_URL,
+    graphvizUrl: GRAPHVIZ_URL,
+    echartsUrl: ECHARTS_URL,
+    jszipUrl: JSZIP_URL,
+    docxPreviewUrl: DOCX_PREVIEW_URL,
+    xlsxUrl: XLSX_URL,
+    pptxPreviewUrl: PPTX_PREVIEW_URL
+  })
+
+  const host = document.createElement('div')
+  host.className = 'momark-prose'
+  host.setAttribute('data-theme', 'light')
+  // A4 宽 210mm ≈ 794px（96dpi），左右各留 48px 页边距
+  host.style.cssText =
+    'position:fixed;left:-10000px;top:0;width:794px;padding:48px;background:#ffffff;'
+  host.innerHTML = result.html
+  document.body.appendChild(host)
+
+  try {
+    enhance(host, {
+      drawioEditable: false,
+      drawioBaseUrl: DRAWIO_BASE_URL,
+      abcjsUrl: ABCJS_URL,
+      graphvizUrl: GRAPHVIZ_URL,
+      echartsUrl: ECHARTS_URL,
+      jszipUrl: JSZIP_URL,
+      docxPreviewUrl: DOCX_PREVIEW_URL,
+      xlsxUrl: XLSX_URL,
+      pptxPreviewUrl: PPTX_PREVIEW_URL
+    })
+    await waitForMedia(host)
+    const { default: html2canvas } = await import('html2canvas-pro')
+    const shot = html2canvas(host, {
+      scale: 2,
+      useCORS: true,
+      backgroundColor: '#ffffff',
+      logging: false
+    })
+    // 截图异常时不能一直挂着，超时直接报错让状态栏回到可用状态
+    return await Promise.race([
+      shot,
+      new Promise<never>((_, reject) =>
+        window.setTimeout(() => reject(new Error('pdf capture timeout')), 20000)
+      )
+    ])
+  } finally {
+    host.remove()
+  }
+}
+
+async function exportPdf(): Promise<void> {
+  closeDropdown()
+  statusText.value = '正在生成 PDF…'
+  try {
+    const canvas = await capturePdfCanvas()
+    const { jsPDF } = await import('jspdf')
+    const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' })
+    const pageWidth = pdf.internal.pageSize.getWidth()
+    const pageHeight = pdf.internal.pageSize.getHeight()
+    const image = canvas.toDataURL('image/jpeg', 0.95)
+    const imageHeight = (canvas.height * pageWidth) / canvas.width
+    // 一张长图按 A4 高度逐页偏移，保证跨页内容连续
+    let heightLeft = imageHeight
+    let position = 0
+    pdf.addImage(image, 'JPEG', 0, position, pageWidth, imageHeight)
+    heightLeft -= pageHeight
+    while (heightLeft > 0) {
+      position -= pageHeight
+      pdf.addPage()
+      pdf.addImage(image, 'JPEG', 0, position, pageWidth, imageHeight)
+      heightLeft -= pageHeight
+    }
+    pdf.save(`${exportBaseName()}.pdf`)
+    statusText.value = '已导出 PDF'
+  } catch {
+    statusText.value = '导出 PDF 失败'
   }
 }
 
