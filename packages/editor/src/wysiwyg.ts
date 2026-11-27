@@ -14,6 +14,7 @@ import { ensureSyntaxTree, syntaxTree } from '@codemirror/language'
 import {
   EditorState,
   RangeSet,
+  StateEffect,
   StateField,
   type Extension,
   type Range,
@@ -170,16 +171,26 @@ class HrWidget extends WidgetType {
 class MathWidget extends WidgetType {
   constructor(
     readonly tex: string,
-    readonly display: boolean
+    readonly display: boolean,
+    /** 源码起点：点一下把光标放进来，装饰随之拆除、回显 $$ 源码 */
+    readonly from = -1
   ) {
     super()
   }
   eq(other: MathWidget) {
-    return other.tex === this.tex && other.display === this.display
+    return other.tex === this.tex && other.display === this.display && other.from === this.from
   }
-  toDOM() {
+  toDOM(view?: EditorView) {
     const span = document.createElement('span')
     span.className = this.display ? 'momark-wys-math momark-wys-math--block' : 'momark-wys-math'
+    // widget 内容默认会被 CodeMirror 忽略，必须自己接管按下事件，否则点公式没反应
+    if (view && this.from >= 0) {
+      span.addEventListener('mousedown', (event) => {
+        event.preventDefault()
+        view.focus()
+        view.dispatch({ selection: { anchor: this.from } })
+      })
+    }
     try {
       span.innerHTML = katex.renderToString(this.tex, {
         throwOnError: false,
@@ -240,7 +251,22 @@ class TableWidget extends WidgetType {
 /* ---------- 装饰构建 ---------- */
 
 /** 选区压在范围内时回显源码（与 Obsidian/Arya 的「点进去编辑源码」一致） */
+/**
+ * 编辑器是否聚焦：失焦（点预览、工具栏、窗口外）时不再回显源码，
+ * 否则光标留在公式/图片里，渲染就再也回不来了。
+ */
+const focusEffect = StateEffect.define<boolean>()
+const focusField = StateField.define<boolean>({
+  // 默认按「聚焦」处理：页面初次渲染时还没收到 focus 事件，按未聚焦处理会让点击公式失效
+  create: () => true,
+  update(value, tr) {
+    for (const effect of tr.effects) if (effect.is(focusEffect)) return effect.value
+    return value
+  }
+})
+
 function selOverlaps(state: EditorState, from: number, to: number): boolean {
+  if (state.field(focusField, false) === false) return false
   return state.selection.ranges.some((r) => r.from <= to && r.to >= from)
 }
 
@@ -337,11 +363,12 @@ export function clearWysiwygRenderCache(): void {
 
 /** 整块渲染：代码块出 Shiki 高亮、图表出图形，观感与预览一致 */
 class BlockRenderWidget extends WidgetType {
-  constructor(readonly source: string, readonly from: number) {
+  constructor(readonly source: string, readonly from: number, readonly reveal = true) {
     super()
   }
   eq(other: BlockRenderWidget) {
-    return other.source === this.source
+    // from 必须参与比较：文档改动后位置会变，复用旧实例会把光标 dispatch 到过期位置
+    return other.source === this.source && other.from === this.from && other.reveal === this.reveal
   }
   get estimatedHeight() {
     return 140
@@ -352,12 +379,19 @@ class BlockRenderWidget extends WidgetType {
   toDOM(view: EditorView) {
     const box = document.createElement('div')
     box.className = 'momark-prose momark-wys-rendered'
-    // 点一下即把光标放进块首，装饰随之拆除、原样回显源码
-    box.addEventListener('mousedown', (event) => {
-      event.preventDefault()
-      view.focus()
-      view.dispatch({ selection: { anchor: this.from } })
-    })
+    // 点一下即把光标放进块首，装饰随之拆除、原样回显源码。
+    // 必须用捕获阶段：图表（echarts/canvas）、表格内部的元素会吞掉事件，冒泡收不到
+    if (this.reveal) {
+      box.addEventListener(
+        'mousedown',
+        (event) => {
+          event.preventDefault()
+          view.focus()
+          view.dispatch({ selection: { anchor: this.from } })
+        },
+        true
+      )
+    }
     const cached = blockHtmlCache.get(this.source)
     const fill = (html: string): void => {
       box.innerHTML = html
@@ -380,7 +414,9 @@ class BlockRenderWidget extends WidgetType {
     }
     void renderBlockHook(this.source).then((html) => {
       blockHtmlCache.set(this.source, html)
-      if (box.isConnected) fill(html)
+      // 不判断 isConnected：渲染是异步的，widget 往往还没挂进 DOM，
+      // 判空会让这一块永远留白（时间线、图表都踩过）
+      fill(html)
     })
     return box
   }
@@ -459,21 +495,33 @@ function buildDecorations(state: EditorState): DecorationSet {
   const nextBlank = (lineNo: number): boolean =>
     lineNo < doc.lines && /^\s*$/.test(doc.line(lineNo + 1).text)
 
-  // 手风琴（+++ 标题 … +++）：开合规则同 core accordionPlugin。
-  // 标题行渲染成 summary（三角 + 加粗 + 淡底），正文照常渲染，收尾 +++ 隐藏。
-  const accHead = new Set<number>()
-  const accTail = new Set<number>()
+  // 手风琴（+++ 标题 … +++）：整段原样显示源码，不做任何装饰（开合规则同 core accordionPlugin）
+  const rawLines = new Set<number>()
   for (let i = 1, open = 0; i <= doc.lines; i++) {
-    const text = doc.line(i).text
-    if (!/^\+\+\+[ \t]*/.test(text)) continue
-    // 裸 +++ 一律当收尾；没有配对的开头时才当标题行
-    if (open && /^\+\+\+[ \t]*$/.test(text)) {
-      accTail.add(i)
-      open = 0
-    } else if (!open) {
+    if (!/^\+\+\+[ \t]*/.test(doc.line(i).text)) continue
+    if (!open) {
       open = i
-      accHead.add(i)
+    } else if (/^\+\+\+[ \t]*$/.test(doc.line(i).text)) {
+      for (let j = open; j <= i; j++) rawLines.add(j)
+      open = 0
     }
+  }
+
+  // 时间线（:::timeline 标题 … :::）：整段交给 core 渲染，编辑器里不再显示裸指令
+  const timelineLines = new Set<number>()
+  const timelineBlocks: { from: number; to: number; source: string }[] = []
+  for (let i = 1; i <= doc.lines; i++) {
+    if (!/^\s*:::\s*timeline\b/.test(doc.line(i).text)) continue
+    let j = i + 1
+    while (j <= doc.lines && !/^\s*:::\s*$/.test(doc.line(j).text)) j++
+    if (j > doc.lines) continue
+    const from = doc.line(i).from
+    const to = doc.line(j).to
+    timelineBlocks.push({ from, to, source: doc.sliceString(from, to) })
+    // 内部不参与行内/数学/代码等任何装饰，避免与整块渲染打架
+    codeRanges.push({ from, to })
+    for (let k = i; k <= j; k++) timelineLines.add(k)
+    i = j
   }
 
   tree.iterate({
@@ -483,9 +531,10 @@ function buildDecorations(state: EditorState): DecorationSet {
       const name = node.name
 
       if (fmBoundary && node.to <= fmBoundary) return false
-      // 手风琴的标题行 / 收尾行由下面统一处理，这里不再生成装饰
-      const lineNo = doc.lineAt(node.from).number
-      if (accHead.has(lineNo) || accTail.has(lineNo)) return false
+      // 手风琴整段跳过：标题行、正文、收尾 +++ 一律按源码显示
+      if (rawLines.has(doc.lineAt(node.from).number)) return false
+      // 时间线整段跳过：由整块渲染接管
+      if (timelineLines.has(doc.lineAt(node.from).number)) return false
       if (name === 'FencedCode') {
         codeRanges.push({ from: node.from, to: node.to })
         // 光标在块内：整块原样显示 Markdown（``` 围栏、语言标记都不隐藏），方便直接改代码
@@ -779,8 +828,8 @@ function buildDecorations(state: EditorState): DecorationSet {
   // 未闭合围栏兜底：敲 ``` 的当下立即进入代码观感（lezer 要等闭合才给出节点）
   let fenceOpen = false
   for (let i = 1; i <= doc.lines; i++) {
-    // 标题行 / 收尾行不参与兜底扫描
-    if (accHead.has(i) || accTail.has(i)) continue
+    // 手风琴整段与 frontmatter 区按源码显示，不参与兜底（否则会把后面整篇当代码）
+    if (rawLines.has(i)) continue
     const line = doc.line(i)
     if (fmBoundary && line.from < fmBoundary) continue
     const m = /^\s{0,3}(```+|~~~+)/.exec(line.text)
@@ -811,10 +860,9 @@ function buildDecorations(state: EditorState): DecorationSet {
       const tex = line.text.slice(idx + 2, close)
       const from = line.from + idx
       const to = line.from + close + 2
-      // 单行块级公式：始终渲染（不随光标拆除——replace widget 被拆掉后
-      // CodeMirror 不会重建，公式会永久退回 $$ 源码）
-      if (tex.trim()) {
-        ranges.push(Decoration.replace({ widget: new MathWidget(tex, true) }).range(from, to))
+      // 光标进块时回显 $$ 源码；失焦或光标离开后自动渲染回来
+      if (tex.trim() && !selOverlaps(state, from, to)) {
+        ranges.push(Decoration.replace({ widget: new MathWidget(tex, true, from) }).range(from, to))
       }
       mathBlocks.push({ from: line.from, to: line.to })
       continue
@@ -826,9 +874,9 @@ function buildDecorations(state: EditorState): DecorationSet {
     const endLine = doc.line(j)
     const endIdx = endLine.text.indexOf('$$')
     const tex = doc.sliceString(line.from + idx + 2, endLine.from + endIdx)
-    if (tex.trim()) {
+    if (tex.trim() && !selOverlaps(state, line.from, endLine.to)) {
       ranges.push(
-        Decoration.replace({ widget: new MathWidget(tex, true), block: true }).range(
+        Decoration.replace({ widget: new MathWidget(tex, true, line.from), block: true }).range(
           line.from,
           endLine.to
         )
@@ -855,8 +903,9 @@ function buildDecorations(state: EditorState): DecorationSet {
       if (/\d/.test(prev) && /\d/.test(next)) continue
       const from = line.from + m.index
       const to = from + m[0].length
-      // 行内公式同样始终渲染，避免 replace widget 被光标拆掉后不再重建
-      ranges.push(Decoration.replace({ widget: new MathWidget(tex, false) }).range(from, to))
+      // 行内公式：光标进入时同样回显源码
+      if (selOverlaps(state, from, to)) continue
+      ranges.push(Decoration.replace({ widget: new MathWidget(tex, false, from) }).range(from, to))
     }
   }
 
@@ -908,18 +957,33 @@ function buildDecorations(state: EditorState): DecorationSet {
     }
   }
 
-  // 手风琴标题 / 收尾：标题行隐藏 +++ 记号并套 summary 样式，收尾行整行隐藏
-  for (const n of accHead) {
-    const line = doc.line(n)
-    const head = /^\+\+\+[ \t]*/.exec(line.text)
-    if (!head) continue
-    ranges.push(Decoration.line({ class: 'momark-wys-acc-head' }).range(line.from))
-    ranges.push(Decoration.replace({}).range(line.from, line.from + head[0].length))
-  }
-  for (const n of accTail) {
-    const line = doc.line(n)
-    ranges.push(Decoration.replace({}).range(line.from, line.to))
-    ranges.push(Decoration.line({ class: 'momark-wys-acc-tail' }).range(line.from))
+  // 时间线整块渲染。用不可点击的 widget：块级 replace 装饰一旦被光标拆掉，
+  // CodeMirror 不会重建，整块会变成一片空白，所以这里不做「点进去看源码」
+  if (renderBlockHook) {
+    for (const block of timelineBlocks) {
+      ranges.push(
+        Decoration.replace({
+          widget: new BlockRenderWidget(block.source, block.from, false),
+          block: true
+        }).range(block.from, block.to)
+      )
+      // 预览里 .momark-timeline 有 1.4em=22.4px 上下外边距；块内首末子元素的外边距被清零，
+      // 这里用行外 spacer 补回同样的呼吸感
+      const firstL = doc.lineAt(block.from).number
+      const lastL = doc.lineAt(block.to).number
+      if (firstL > 1 && !prevBlank(firstL)) {
+        ranges.push(
+          Decoration.replace({ widget: new SpacerWidget(22.4), block: true }).range(block.from)
+        )
+      }
+      if (lastL < doc.lines && !nextBlank(lastL)) {
+        ranges.push(
+          Decoration.replace({ widget: new SpacerWidget(22.4), block: true }).range(
+            doc.line(lastL + 1).from
+          )
+        )
+      }
+    }
   }
 
   return RangeSet.of(ranges, true)
@@ -930,12 +994,35 @@ function buildDecorations(state: EditorState): DecorationSet {
  * 由 StateField 经 facet 直接提供——这是跨行 replace / block 装饰的唯一合法通道
  * （ViewPlugin 与 compute 函数式提供会被 CodeMirror 拒绝）。
  */
-export const wysiwyg: Extension = StateField.define<DecorationSet>({
+const decorationsField = StateField.define<DecorationSet>({
   create: (state) => buildDecorations(state),
   update(value, tr) {
     // reconfigured：compartment 切换（模式开关/解析器换 GFM）时树会变，必须重建
-    if (!tr.docChanged && !tr.selection && !tr.reconfigured) return value
+    // focusEffect：失焦后要把光标回显的源码重新渲染回成品
+    if (
+      !tr.docChanged &&
+      !tr.selection &&
+      !tr.reconfigured &&
+      !tr.effects.some((effect) => effect.is(focusEffect))
+    ) {
+      return value
+    }
     return buildDecorations(tr.state)
   },
   provide: (f) => EditorView.decorations.from(f)
 })
+
+export const wysiwyg: Extension = [
+  focusField,
+  decorationsField,
+  EditorView.domEventHandlers({
+    focus: (_event, view) => {
+      view.dispatch({ effects: focusEffect.of(true) })
+      return false
+    },
+    blur: (_event, view) => {
+      view.dispatch({ effects: focusEffect.of(false) })
+      return false
+    }
+  })
+]

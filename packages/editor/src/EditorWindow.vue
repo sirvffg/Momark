@@ -3706,15 +3706,18 @@ watch(
     remeasure()
     updateTocCurrent()
     updateEditorTocCurrent()
-    if (mode === 'split' && prevMode === 'edit') {
-      // 纯编辑切到分屏：按锚点把预览带到编辑器当前位置
-      queueSync('editor')
-    } else if (mode === 'preview' && prevMode === 'edit') {
-      // 纯编辑切到预览：预览对齐到编辑器当前所在标题
+    // 编辑 / 所见 / 分屏都算「编辑侧」，预览是另一侧；任意两侧之间都按标题锚点对齐
+    const wasPreview = prevMode === 'preview'
+    const isPreview = mode === 'preview'
+    if (isPreview && !wasPreview) {
+      // 任意编辑侧切到预览：预览对齐到编辑器当前所在标题
       scrollPreviewToLine(sourceLine)
-    } else if (mode !== 'preview' && prevMode === 'preview') {
-      // 预览切回编辑 / 分屏：编辑器落到预览顶部标题所在行
+    } else if (!isPreview && wasPreview) {
+      // 预览切回编辑 / 所见 / 分屏：编辑器落到预览顶部标题所在行
       scrollEditorToLine(sourceLine)
+    } else if (mode === 'split' && prevMode !== 'split') {
+      // 切进分屏：顺便把预览带到编辑器当前位置
+      queueSync('editor')
     }
   }
 )

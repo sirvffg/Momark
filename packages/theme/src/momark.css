@@ -1222,7 +1222,15 @@
 .cm-editor .momark-wys-spacer { width: 100%; pointer-events: none; }
 
 /* 整块渲染（代码高亮 / 图表）：直接复用预览的 .momark-prose 排版，边距交给行外 spacer */
-.cm-editor .momark-wys-rendered { width: 100%; }
+/* 整块渲染（时间线 / 代码块 / 图表）：宽度对齐预览正文列
+   预览是 .momark-article（max-width 820 + 左右 54 内边距）→ 正文宽 712 */
+.cm-editor .momark-wys-rendered {
+  width: 100%;
+  max-width: 712px;
+  margin-inline: auto;
+  /* 编辑器是 white-space: pre-wrap，继承进来会让块内 HTML 的换行符各撑出一个空行 */
+  white-space: normal;
+}
 .cm-editor .momark-wys-rendered > :first-child { margin-top: 0; }
 .cm-editor .momark-wys-rendered > :last-child { margin-bottom: 0; }
 
@@ -1263,24 +1271,6 @@
 .cm-editor .momark-wys-callout-label-warning { color: oklch(0.76 0.14 78); }
 .cm-editor .momark-wys-callout-label-caution { color: oklch(0.7 0.17 40); }
 .cm-editor .momark-wys-callout-label-important { color: oklch(0.62 0.16 305); }
-
-/* 手风琴（+++ 标题 … +++）：标题行同预览 summary（▸ 三角 + 600 字重 + 4% 底），收尾 +++ 行压平 */
-.cm-editor .cm-line.momark-wys-acc-head {
-  font-weight: 600;
-  background: color-mix(in oklch, var(--momark-primary) 4%, transparent);
-}
-.cm-editor .cm-line.momark-wys-acc-head::before {
-  content: "";
-  display: inline-block;
-  width: 0;
-  height: 0;
-  margin-right: 8px;
-  border-left: 5px solid currentColor;
-  border-top: 4px solid transparent;
-  border-bottom: 4px solid transparent;
-  opacity: .55;
-}
-.cm-editor .cm-line.momark-wys-acc-tail { line-height: 0; font-size: 0; }
 
 /* 代码块：aemeath pre（底色、1px 描边、圆角 9px、13.5px/1.72、内边距 37.6/18.4/17.6，语言标签右上 11px） */
 .cm-editor .cm-line.momark-wys-code {
@@ -1511,8 +1501,10 @@
   color: var(--momark-text-faint);
   font-size: 11px;
 }
-/* 行号 gutter 行盒高度对齐内容行盒（字号 × 1.9），数字贴第一行基线 */
+/* 行号 gutter：数字在所属行盒里垂直居中（标题行更高，贴顶会明显偏上） */
 .momark-editor-shell .cm-gutters .cm-gutterElement {
+  display: flex;
+  align-items: center;
   line-height: calc(var(--momark-cm-fs, 14px) * 1.9);
 }
 .momark-editor-shell .cm-gutters .cm-foldGutter .cm-gutterElement {
