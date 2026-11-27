@@ -168,6 +168,16 @@ class HrWidget extends WidgetType {
   }
 }
 
+/** 段内 <br>：预览里就是换行，所见里也要断行，否则会显示成字面文本 */
+class BrWidget extends WidgetType {
+  eq() {
+    return true
+  }
+  toDOM() {
+    return document.createElement('br')
+  }
+}
+
 class MathWidget extends WidgetType {
   constructor(
     readonly tex: string,
@@ -232,70 +242,6 @@ class FootnoteRefWidget extends WidgetType {
       )
     }
     return sup
-  }
-}
-
-interface TableData {
-  header: string[]
-  rows: string[][]
-  aligns: string[]
-}
-
-class TableWidget extends WidgetType {
-  constructor(
-    readonly data: TableData,
-    /** 源码起点：点一下把光标放进表格块，装饰随之拆除、回显表格源码 */
-    readonly from = -1
-  ) {
-    super()
-  }
-  eq(other: TableWidget) {
-    return (
-      other.from === this.from && JSON.stringify(other.data) === JSON.stringify(this.data)
-    )
-  }
-  toDOM(view?: EditorView) {
-    const wrap = document.createElement('div')
-    wrap.className = 'momark-wys-table-wrap'
-    // 表格是被整体替换的 widget，CodeMirror 不会把点击映射成光标，必须自己接管；
-    // 用捕获阶段，避免单元格等内部元素吞掉事件
-    if (view && this.from >= 0) {
-      wrap.addEventListener(
-        'mousedown',
-        (event) => {
-          event.preventDefault()
-          view.focus()
-          view.dispatch({ selection: { anchor: this.from } })
-        },
-        true
-      )
-    }
-    const table = document.createElement('table')
-    table.className = 'momark-wys-table'
-    const thead = document.createElement('thead')
-    const headRow = document.createElement('tr')
-    this.data.header.forEach((cell, i) => {
-      const th = document.createElement('th')
-      th.textContent = cell
-      if (this.data.aligns[i]) th.style.textAlign = this.data.aligns[i]
-      headRow.appendChild(th)
-    })
-    thead.appendChild(headRow)
-    const tbody = document.createElement('tbody')
-    for (const row of this.data.rows) {
-      const tr = document.createElement('tr')
-      this.data.header.forEach((_, i) => {
-        const td = document.createElement('td')
-        td.textContent = row[i] ?? ''
-        if (this.data.aligns[i]) td.style.textAlign = this.data.aligns[i]
-        tr.appendChild(td)
-      })
-      tbody.appendChild(tr)
-    }
-    table.appendChild(thead)
-    table.appendChild(tbody)
-    wrap.appendChild(table)
-    return wrap
   }
 }
 
@@ -380,10 +326,10 @@ function parseHlSpec(spec: string): {
     } else if (kind === 'fg' && HEX_COLOR_RE.test(value)) {
       style += `color:${value};`
       fgMode = true
-    } else if ((kind === 'bg' || !divider) && HEX_COLOR_RE.test(value)) {
+    } else if ((kind === 'bg' || divider < 0) && HEX_COLOR_RE.test(value)) {
       // 裸色值按背景色处理（兼容旧语法）
       style += `background-color:${value};`
-    } else if (!divider && HL_PALETTE[value]) {
+    } else if (divider < 0 && HL_PALETTE[value]) {
       palette = value
     } else {
       return null
@@ -498,25 +444,6 @@ const HEADING_SPACERS: Record<number, [number, number]> = {
   4: [32.8, 16.8],
   5: [30.4, 16.8],
   6: [30.4, 16.8]
-}
-
-function parsePipeTable(text: string): TableData | null {  const lines = text.split('\n').filter((l) => l.trim().length > 0)
-  if (lines.length < 2) return null
-  const splitRow = (l: string): string[] =>
-    l
-      .trim()
-      .replace(/^\|/, '')
-      .replace(/\|$/, '')
-      .split('|')
-      .map((c) => c.trim())
-  const header = splitRow(lines[0])
-  const aligns = splitRow(lines[1]).map((c) => {
-    const left = c.startsWith(':')
-    const right = c.endsWith(':')
-    return left && right ? 'center' : left ? 'left' : right ? 'right' : ''
-  })
-  const rows = lines.slice(2).map(splitRow)
-  return { header, rows, aligns }
 }
 
 function buildDecorations(state: EditorState): DecorationSet {
@@ -918,6 +845,16 @@ function buildDecorations(state: EditorState): DecorationSet {
         ranges.push(Decoration.mark({ class: 'momark-wys-link' }).range(node.from, node.to))
         return
       }
+      if (name === 'HTMLTag') {
+        // 段内 <br>：光标不在其中时渲染成换行（与预览一致），定位到标记时回显源码
+        if (
+          /^<br\s*\/?>$/i.test(doc.sliceString(node.from, node.to)) &&
+          !selOverlaps(state, node.from, node.to)
+        ) {
+          ranges.push(Decoration.replace({ widget: new BrWidget() }).range(node.from, node.to))
+        }
+        return
+      }
       if (name === 'Image') {
         if (!selOverlaps(state, node.from, node.to)) {
           const text = state.sliceDoc(node.from, node.to)
@@ -953,15 +890,16 @@ function buildDecorations(state: EditorState): DecorationSet {
       }
       if (name === 'Table') {
         if (!selOverlaps(state, node.from, node.to)) {
-          const data = parsePipeTable(state.sliceDoc(node.from, node.to))
-          if (data) {
-            const startLine = doc.lineAt(node.from)
-            const endLine = doc.lineAt(node.to)
+          const startLine = doc.lineAt(node.from)
+          const endLine = doc.lineAt(node.to)
+          // 表格与代码块/图表一样整块交给 core 渲染：
+          // 单元格内的自定义语法（高亮配色、行内代码、<br> 等）都由预览管线处理，保证观感一致
+          if (renderBlockHook) {
             ranges.push(
-              Decoration.replace({ widget: new TableWidget(data, node.from), block: true }).range(
-                startLine.from,
-                endLine.to
-              )
+              Decoration.replace({
+                widget: new BlockRenderWidget(state.sliceDoc(node.from, node.to), node.from),
+                block: true
+              }).range(startLine.from, endLine.to)
             )
             // 预览里表格上下各 25.6px 外边距；widget 的 margin 不参与量高，
             // 会让后续行的高度映射整体偏小、点击串行，改由行外 spacer 承接
@@ -1168,6 +1106,26 @@ function buildDecorations(state: EditorState): DecorationSet {
       ranges.push(Decoration.mark({ class: 'momark-wys-hl' }).range(from + 2, to - 2))
       ranges.push(Decoration.replace({}).range(from, from + 2))
       ranges.push(Decoration.replace({}).range(to - 2, to))
+    }
+  }
+
+  // 段落 / 标题末尾的 {align:…} 规格（与 core 的 setupAlignSpec 一致）：
+  // 整行承接对齐，规格源码隐藏；光标停在规格内时回显便于修改
+  for (let i = 1; i <= doc.lines; i++) {
+    if (rawLines.has(i) || timelineLines.has(i)) continue
+    const line = doc.line(i)
+    if (inCode(line.from) || inMath(line.from)) continue
+    if (!line.text.includes('{align:')) continue
+    // 列表项 / 表格行里的规格不提升为整行对齐（预览只处理段落与标题）
+    if (/^\s*(?:[-*+]\s|\d+[.)]\s|\|)/.test(line.text)) continue
+    const m = /\s*\{align:(left|center|right)\}\s*$/.exec(line.text)
+    if (!m) continue
+    const specFrom = line.from + m.index
+    const specTo = specFrom + m[0].length
+    if (tree.resolveInner(specFrom).name === 'InlineCode') continue
+    ranges.push(Decoration.line({ class: `momark-wys-align-${m[1]}` }).range(line.from))
+    if (!selOverlaps(state, specFrom, specTo)) {
+      ranges.push(Decoration.replace({}).range(specFrom, specTo))
     }
   }
 

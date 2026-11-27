@@ -1255,10 +1255,10 @@ function setupHighlightColors(md: MarkdownIt): void {
             // 对齐规格：由 setupAlignSpec 提升为段落样式，mark 自身不产生样式
           } else if (kind === 'fg' && HEX_COLOR.test(value)) {
             style += `color:${value};`
-          } else if ((kind === 'bg' || !divider) && HEX_COLOR.test(value)) {
+          } else if ((kind === 'bg' || divider < 0) && HEX_COLOR.test(value)) {
             // 裸色值按背景色处理（兼容旧语法）
             style += `background-color:${value};`
-          } else if (!divider && HIGHLIGHT_PALETTE.has(value)) {
+          } else if (divider < 0 && HIGHLIGHT_PALETTE.has(value)) {
             palette.push(value)
           } else {
             ok = false

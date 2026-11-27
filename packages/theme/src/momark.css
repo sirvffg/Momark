@@ -1226,8 +1226,9 @@
    预览是 .momark-article（max-width 820 + 左右 54 内边距）→ 正文宽 712 */
 .cm-editor .momark-wys-rendered {
   width: 100%;
-  max-width: 712px;
-  margin-inline: auto;
+  /* 块内是完整 HTML（表格 / 代码 / 图表）：不参与 .cm-content 的固有宽度计算，
+     否则超宽内容会把编辑区撑出屏幕，居中或自动宽度的图表会被挤出可视区 */
+  contain: inline-size;
   /* 编辑器是 white-space: pre-wrap，继承进来会让块内 HTML 的换行符各撑出一个空行 */
   white-space: normal;
 }
@@ -1394,21 +1395,23 @@
   box-shadow: 0 10px 30px -18px rgba(15, 23, 42, .45);
 }
 .cm-editor .momark-wys-math { font-size: 1.02em; }
-.cm-editor .momark-wys-math--block { display: block; margin: 27.2px 0; padding: .2em 0; text-align: center; overflow-x: auto; overflow-y: hidden; }
+.cm-editor .momark-wys-math--block { display: block; margin: 27.2px 0; padding: .2em 0; text-align: center; overflow-x: auto; overflow-y: hidden; contain: inline-size; }
 .cm-editor .momark-wys-math .katex-display { margin: 0; }
-.cm-editor .momark-wys-table-wrap { margin: 25.6px 0; overflow-x: auto; }
+.cm-editor .momark-wys-table-wrap { margin: 25.6px 0; max-width: 100%; overflow-x: auto; contain: inline-size; }
 /* 以 widget 顶层节点出现的块级公式 / 表格：外边距由行外 spacer 承接。
    块级 widget 自身的 margin 不计入 CodeMirror 的量高，会让后续行的高度映射整体偏小，
    导致点击位置与激活行串行（点标题却激活下一块） */
 .cm-editor .cm-content > .momark-wys-math--block,
 .cm-editor .cm-content > .momark-wys-table-wrap { margin-block: 0; }
 .cm-editor .momark-wys-table {
+  display: block;
   border-collapse: collapse;
   border: 1px solid var(--momark-line);
   border-radius: 9px;
   font-size: 15px;
   width: max-content;
   max-width: 100%;
+  overflow-x: auto;
 }
 .cm-editor .momark-wys-table th,
 .cm-editor .momark-wys-table td {

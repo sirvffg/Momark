@@ -1150,9 +1150,9 @@ function Gt(e) {
             n += `font-size:${Number.parseInt(u, 10)}px;`;
           else if (!(k === "align" && Le.test(u))) if (k === "fg" && pe.test(u))
             n += `color:${u};`;
-          else if ((k === "bg" || !g) && pe.test(u))
+          else if ((k === "bg" || g < 0) && pe.test(u))
             n += `background-color:${u};`;
-          else if (!g && Ft.has(u))
+          else if (g < 0 && Ft.has(u))
             m.push(u);
           else {
             d = !1;
