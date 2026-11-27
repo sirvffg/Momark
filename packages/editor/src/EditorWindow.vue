@@ -315,6 +315,16 @@
             <Network :size="16" :stroke-width="2" />
             <ChevronDown class="momark-tool__caret" :size="15" />
           </button>
+          <button
+            class="momark-tool"
+            :class="{ 'is-active': dropdown === 'layout', 'is-open': dropdown === 'layout' }"
+            type="button"
+            aria-label="多列" data-tip="多列"
+            @click="toggleDropdown('layout', $event)"
+          >
+            <Columns3 :size="16" :stroke-width="2" />
+            <ChevronDown class="momark-tool__caret" :size="15" />
+          </button>
         </div>
 
         <div class="momark-toolbar__group">
@@ -395,6 +405,7 @@
             dropdown === 'timeline' ||
             dropdown === 'chart' ||
             dropdown === 'graph' ||
+            dropdown === 'layout' ||
             dropdown === 'fontsize' ||
             dropdown === 'align',
           'momark-toolbar__panel--formula': dropdown === 'formula',
@@ -575,6 +586,18 @@
             :key="item.id"
             type="button"
             @click="insertDiagram(item.id)"
+          >
+            <component :is="item.icon" :size="16" :stroke-width="2" />
+            <span>{{ item.label }}</span>
+          </button>
+        </template>
+
+        <template v-else-if="dropdown === 'layout'">
+          <button
+            v-for="item in LAYOUT_MENU"
+            :key="item.id"
+            type="button"
+            @click="insertLayout(item.id)"
           >
             <component :is="item.icon" :size="16" :stroke-width="2" />
             <span>{{ item.label }}</span>
@@ -819,6 +842,10 @@ import {
   AlignLeft,
   AlignCenter,
   AlignRight,
+  TextAlignJustify,
+  Columns2,
+  Columns3,
+  PanelsTopLeft,
   List,
   ListOrdered,
   SquareCheckBig,
@@ -944,6 +971,7 @@ type DropdownId =
   | 'formula'
   | 'chart'
   | 'graph'
+  | 'layout'
   | 'callout'
   | 'timeline'
   | 'table'
@@ -1220,6 +1248,16 @@ const DIAGRAM_MENU: Array<{ id: DiagramKind; label: string; icon: Component }> =
   { id: 'class', label: '类图', icon: Boxes },
   { id: 'pie', label: '饼图', icon: ChartPie },
   { id: 'gantt', label: '甘特图', icon: ChartGantt }
+]
+
+/** 布局菜单：沿用 Cherry 对齐下拉里的「两端对齐 / 两列排版 / 多列排版 / 选项卡」 */
+type LayoutKind = 'justify' | '2cols' | 'cols' | 'tabs'
+
+const LAYOUT_MENU: Array<{ id: LayoutKind; label: string; icon: Component }> = [
+  { id: 'justify', label: '两端对齐', icon: TextAlignJustify },
+  { id: '2cols', label: '两列排版', icon: Columns2 },
+  { id: 'cols', label: '多列排版', icon: Columns3 },
+  { id: 'tabs', label: '选项卡', icon: PanelsTopLeft }
 ]
 
 const DIAGRAM_SAMPLES: Record<DiagramKind, string> = {
@@ -3519,6 +3557,24 @@ function insertChart(kind: ChartKind): void {
 function insertDiagram(kind: DiagramKind): void {
   closeDropdown()
   insertBlock('```mermaid\n' + DIAGRAM_SAMPLES[kind] + '\n```\n')
+}
+
+/** 插入布局块（Cherry 语法：::: justify / ::: cols / ::: tabs） */
+function insertLayout(kind: LayoutKind): void {
+  closeDropdown()
+  if (kind === 'justify') {
+    insertBlock('::: justify\n在这里写内容\n:::')
+    return
+  }
+  if (kind === '2cols') {
+    insertBlock('::: cols\n第一列内容\n::\n第二列内容\n:::')
+    return
+  }
+  if (kind === 'cols') {
+    insertBlock('::: cols\n第一列内容\n::\n第二列内容\n::\n第三列内容\n:::')
+    return
+  }
+  insertBlock('::: tabs\n:: 选项卡一\n内容一\n:: 选项卡二\n内容二\n:::')
 }
 
 /** 插入菜单：图片 / 音频 / 视频 / 链接 / 分隔线 / 换行 / 目录 / 表格 / 附件 */

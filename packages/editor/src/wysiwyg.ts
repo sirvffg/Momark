@@ -1,4 +1,4 @@
-﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿/**
+﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿/**
  * 所见即所得（所见模式）：基于 CodeMirror 装饰层把 Markdown 直接渲染成成品排版。
  * 输入方式不变（仍旧敲 Markdown 源码），语法一旦成立立即呈现渲染效果——
  * 观感与输入节奏对齐 Arya（Vditor WYSIWYG），但不引入 Vditor（momark 有自定义语法）。
@@ -435,6 +435,11 @@ class BlockRenderWidget extends WidgetType {
       box.addEventListener(
         'mousedown',
         (event) => {
+          // 选项卡标签允许原生点击切换：拦下事件不给 CodeMirror，避免把光标放进块内回显源码
+          if ((event.target as HTMLElement | null)?.closest?.('.momark-tabs__label')) {
+            event.stopPropagation()
+            return
+          }
           event.preventDefault()
           view.focus()
           view.dispatch({ selection: { anchor: this.from } })
@@ -459,6 +464,12 @@ class BlockRenderWidget extends WidgetType {
         }
         media.addEventListener('loadedmetadata', remeasure)
         media.addEventListener('loadeddata', remeasure)
+      })
+      // 选项卡切换后可见面板高度会变，需要重新量高
+      box.querySelectorAll<HTMLInputElement>('.momark-tabs__radio').forEach((radio) => {
+        radio.addEventListener('change', () => {
+          EditorView.findFromDOM(box)?.requestMeasure()
+        })
       })
       // 异步内容到位后让 CodeMirror 重新量高
       EditorView.findFromDOM(box)?.requestMeasure()
@@ -591,18 +602,20 @@ function buildDecorations(state: EditorState): DecorationSet {
     }
   }
 
-  // ::: 容器块（提示块 note/tip/warning/danger、对齐容器 left/center/right、
-  // 代码组 code-group、时间线 timeline）：整段交给 core 渲染，编辑器里不再显示裸指令。
+  // ::: 容器块（提示块 note/tip/warning/danger、对齐容器 left/center/right/justify、
+  // 多列排版 cols、选项卡 tabs、代码组 code-group、时间线 timeline）：
+  // 整段交给 core 渲染，编辑器里不再显示裸指令。
   // 嵌套的 ::: 逐层计数，找最外层闭合的单独 ::: 行。
-  const CONTAINER_NAMES = 'note|tip|warning|danger|left|center|right|code-group|timeline'
+  const CONTAINER_NAMES = 'note|tip|warning|danger|left|center|right|justify|cols|tabs|code-group|timeline'
   const containerOpen = new RegExp(`^\\s*:::\\s*(${CONTAINER_NAMES})\\b`)
   const containerLines = new Set<number>()
   const containerBlocks: { from: number; to: number; source: string; spacing: number }[] = []
-  /** 预览里各容器块的外边距（em × 16）：提示块 1.5em、代码组 1.6em、时间线 1.4em、对齐容器无边距 */
+  /** 预览里各容器块的外边距（em × 16）：提示块 1.5em、代码组 1.6em、时间线 1.4em、多列/选项卡 1em、对齐容器无边距 */
   const containerSpacing = (name: string): number => {
     if (name === 'timeline') return 22.4
     if (name === 'code-group') return 25.6
-    if (name === 'left' || name === 'center' || name === 'right') return 0
+    if (name === 'cols' || name === 'tabs') return 16
+    if (name === 'left' || name === 'center' || name === 'right' || name === 'justify') return 0
     return 24
   }
   for (let i = 1; i <= doc.lines; i++) {

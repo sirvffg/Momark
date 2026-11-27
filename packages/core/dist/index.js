@@ -1,28 +1,29 @@
-import Oe from "markdown-it";
-import re from "markdown-it-anchor";
-import He from "markdown-it-attrs";
-import Z from "markdown-it-container";
-import Re from "markdown-it-deflist";
-import { full as Be } from "markdown-it-emoji";
-import De from "markdown-it-footnote";
-import Fe from "markdown-it-link-attributes";
-import We from "markdown-it-mark";
-import Ge from "markdown-it-sub";
-import Ve from "markdown-it-sup";
-import Xe from "markdown-it-task-lists";
-import { fromHighlighter as Je } from "@shikijs/markdown-it/core";
-import { createHighlighterCore as Ye } from "shiki/core";
-import { createOnigurumaEngine as Ze } from "shiki/engine/oniguruma";
-import { getWasmInstance as Ke } from "shiki/wasm";
-import Ee from "@shikijs/themes/github-light";
-import Ae from "@shikijs/themes/github-dark";
-import Qe from "isomorphic-dompurify";
-import et from "katex";
-function K(e) {
+import De from "markdown-it";
+import oe from "markdown-it-anchor";
+import Fe from "markdown-it-attrs";
+import K from "markdown-it-container";
+import We from "markdown-it-deflist";
+import { full as Ge } from "markdown-it-emoji";
+import { default as so } from "markdown-it-emoji/lib/data/full.mjs";
+import Ve from "markdown-it-footnote";
+import Xe from "markdown-it-link-attributes";
+import Je from "markdown-it-mark";
+import Ye from "markdown-it-sub";
+import Ze from "markdown-it-sup";
+import Ke from "markdown-it-task-lists";
+import { fromHighlighter as Qe } from "@shikijs/markdown-it/core";
+import { createHighlighterCore as et } from "shiki/core";
+import { createOnigurumaEngine as tt } from "shiki/engine/oniguruma";
+import { getWasmInstance as rt } from "shiki/wasm";
+import Ae from "@shikijs/themes/github-light";
+import Le from "@shikijs/themes/github-dark";
+import ot from "isomorphic-dompurify";
+import nt from "katex";
+function Q(e) {
   const r = e.trim();
-  return r ? r.startsWith("[") && r.endsWith("]") ? r.slice(1, -1).split(",").map((o) => K(o)).filter((o) => o !== "") : r.startsWith('"') && r.endsWith('"') || r.startsWith("'") && r.endsWith("'") ? r.slice(1, -1) : r === "true" ? !0 : r === "false" ? !1 : r === "null" || r === "~" ? null : /^-?\d+(\.\d+)?$/.test(r) ? Number(r) : r : "";
+  return r ? r.startsWith("[") && r.endsWith("]") ? r.slice(1, -1).split(",").map((o) => Q(o)).filter((o) => o !== "") : r.startsWith('"') && r.endsWith('"') || r.startsWith("'") && r.endsWith("'") ? r.slice(1, -1) : r === "true" ? !0 : r === "false" ? !1 : r === "null" || r === "~" ? null : /^-?\d+(\.\d+)?$/.test(r) ? Number(r) : r : "";
 }
-function tt(e) {
+function it(e) {
   const r = {}, o = e.split(/\r?\n/);
   let t = "";
   for (const n of o) {
@@ -30,24 +31,24 @@ function tt(e) {
     const i = /^\s*-\s+(.*)$/.exec(n);
     if (i && t) {
       const s = r[t], c = Array.isArray(s) ? s : [];
-      c.push(K(i[1])), r[t] = c;
+      c.push(Q(i[1])), r[t] = c;
       continue;
     }
     const a = /^([^:\s][^:]*):\s*(.*)$/.exec(n);
-    a && (t = a[1].trim(), r[t] = K(a[2]));
+    a && (t = a[1].trim(), r[t] = Q(a[2]));
   }
   return r;
 }
-function rt(e) {
+function at(e) {
   const r = (e ?? "").replace(/^\uFEFF/, ""), o = /^\s*---\r?\n([\s\S]*?)\r?\n---\r?\n?/.exec(r);
   return o ? {
     frontmatter: o[1],
-    meta: tt(o[1]),
+    meta: it(o[1]),
     content: r.slice(o[0].length),
     lineOffset: o[0].split(/\r?\n/).length - 1
   } : { frontmatter: "", meta: {}, content: r, lineOffset: 0 };
 }
-const ot = {
+const st = {
   "1c": () => import("@shikijs/langs/1c"),
   "1c-query": () => import("@shikijs/langs/1c-query"),
   abap: () => import("@shikijs/langs/abap"),
@@ -365,12 +366,12 @@ const ot = {
   zig: () => import("@shikijs/langs/zig"),
   zsh: () => import("@shikijs/langs/zsh")
 };
-function nt(e) {
+function ct(e) {
   return e.replace(/[&<>"]/g, (r) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[r] ?? r);
 }
-function oe(e, r) {
+function ne(e, r) {
   try {
-    return et.renderToString(e.trim(), {
+    return nt.renderToString(e.trim(), {
       displayMode: r,
       throwOnError: !1,
       strict: "ignore",
@@ -378,25 +379,25 @@ function oe(e, r) {
       output: "htmlAndMathml"
     });
   } catch {
-    return `<code class="momark-math__error">${nt(e)}</code>`;
+    return `<code class="momark-math__error">${ct(e)}</code>`;
   }
 }
-const I = 36, it = 92, at = 10;
-function st(e, r) {
+const z = 36, lt = 92, mt = 10;
+function dt(e, r) {
   const o = e.pos;
-  if (e.src.charCodeAt(o) !== I || e.src.charCodeAt(o + 1) === I) return !1;
+  if (e.src.charCodeAt(o) !== z || e.src.charCodeAt(o + 1) === z) return !1;
   let t = o + 1;
   for (; t < e.posMax; ) {
     const i = e.src.charCodeAt(t);
-    if (i === it) {
+    if (i === lt) {
       t += 2;
       continue;
     }
-    if (i === at) return !1;
-    if (i === I) break;
+    if (i === mt) return !1;
+    if (i === z) break;
     t += 1;
   }
-  if (t >= e.posMax || e.src.charCodeAt(t) !== I) return !1;
+  if (t >= e.posMax || e.src.charCodeAt(t) !== z) return !1;
   const n = e.src.slice(o + 1, t);
   if (!n.trim() || /^\s/.test(n) || /\s$/.test(n)) return !1;
   if (!r) {
@@ -405,7 +406,7 @@ function st(e, r) {
   }
   return e.pos = t + 1, !0;
 }
-function ct(e, r, o, t) {
+function pt(e, r, o, t) {
   const n = e.bMarks[r] + e.tShift[r], i = e.eMarks[r];
   if (e.src.slice(n, n + 2) !== "$$" || e.sCount[r] - e.blkIndent >= 4) return !1;
   const a = e.src.slice(n + 2, i), s = a.indexOf("$$");
@@ -417,10 +418,10 @@ function ct(e, r, o, t) {
     const d = [a];
     let p = !1;
     for (l = r + 1; l < o; ) {
-      const g = e.bMarks[l] + e.tShift[l], k = e.eMarks[l], u = e.src.slice(g, k), w = u.indexOf("$$");
-      if (w >= 0) {
-        if (u.slice(w + 2).trim()) return !1;
-        d.push(u.slice(0, w)), p = !0;
+      const h = e.bMarks[l] + e.tShift[l], f = e.eMarks[l], u = e.src.slice(h, f), b = u.indexOf("$$");
+      if (b >= 0) {
+        if (u.slice(b + 2).trim()) return !1;
+        d.push(u.slice(0, b)), p = !0;
         break;
       }
       d.push(u), l += 1;
@@ -434,16 +435,16 @@ function ct(e, r, o, t) {
   const m = e.push("math_block", "div", 0);
   return m.block = !0, m.content = c, m.markup = "$$", m.map = [r, l + 1], e.line = l + 1, !0;
 }
-function lt(e) {
-  e.inline.ruler.after("escape", "math_inline", st), e.block.ruler.before("fence", "math_block", ct, {
+function ut(e) {
+  e.inline.ruler.after("escape", "math_inline", dt), e.block.ruler.before("fence", "math_block", pt, {
     alt: ["paragraph", "reference", "blockquote", "list"]
-  }), e.renderer.rules.math_inline = (r, o) => `<span class="momark-math momark-math--inline">${oe(r[o].content, !1)}</span>`, e.renderer.rules.math_block = (r, o) => `<div class="momark-math momark-math--block">${oe(r[o].content, !0)}</div>
+  }), e.renderer.rules.math_inline = (r, o) => `<span class="momark-math momark-math--inline">${ne(r[o].content, !1)}</span>`, e.renderer.rules.math_block = (r, o) => `<div class="momark-math momark-math--block">${ne(r[o].content, !0)}</div>
 `;
 }
-function mt(e) {
+function ft(e) {
   return e.trim().toLowerCase().replace(/<[^>]+>/g, "").replace(/[^\p{L}\p{N}\s-]/gu, "").replace(/\s+/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "") || "section";
 }
-function dt(e) {
+function ht(e) {
   const r = e ?? "", o = (r.match(/[\u3400-\u4dbf\u4e00-\u9fff]/g) ?? []).length, t = (r.match(/[A-Za-z0-9]+(?:['-][A-Za-z0-9]+)*/g) ?? []).length, n = r ? r.split(/\r?\n/).length : 0, i = o + t;
   return {
     cjk: o,
@@ -453,13 +454,13 @@ function dt(e) {
     minutes: Math.max(1, Math.round(i / 400))
   };
 }
-const ne = {
+const ie = {
   note: "注意",
   tip: "提示",
   warning: "警告",
   danger: "危险"
-}, B = /(```[\s\S]*?```|~~~[\s\S]*?~~~|`[^`\n]*`)/g;
-function pt(e = {}) {
+}, D = /(```[\s\S]*?```|~~~[\s\S]*?~~~|`[^`\n]*`)/g;
+function gt(e = {}) {
   const r = {
     mark: !0,
     sup: !0,
@@ -484,13 +485,13 @@ function pt(e = {}) {
     drawioEditable: e.drawioEditable ?? !1,
     drawioBaseUrl: e.drawioBaseUrl || "/drawio",
     drawioEditorUrl: e.drawioEditorUrl || "",
-    abcjsUrl: e.abcjsUrl || $e,
-    graphvizUrl: e.graphvizUrl || Ce,
-    echartsUrl: e.echartsUrl || O,
-    jszipUrl: e.jszipUrl || Te,
-    docxPreviewUrl: e.docxPreviewUrl || Pe,
-    xlsxUrl: e.xlsxUrl || je,
-    pptxPreviewUrl: e.pptxPreviewUrl || Ie,
+    abcjsUrl: e.abcjsUrl || je,
+    graphvizUrl: e.graphvizUrl || Ie,
+    echartsUrl: e.echartsUrl || H,
+    jszipUrl: e.jszipUrl || ze,
+    docxPreviewUrl: e.docxPreviewUrl || qe,
+    xlsxUrl: e.xlsxUrl || Ue,
+    pptxPreviewUrl: e.pptxPreviewUrl || Ne,
     codeTheme: {
       light: e.codeTheme?.light || "github-light",
       dark: e.codeTheme?.dark || "github-dark"
@@ -505,16 +506,16 @@ function pt(e = {}) {
 function x(e) {
   return e.replace(/[&<>"]/g, (r) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[r] ?? r);
 }
-function ut(e, r) {
+function kt(e, r) {
   let o = "", t = 0;
-  B.lastIndex = 0;
+  D.lastIndex = 0;
   let n;
-  for (; (n = B.exec(e)) !== null; )
-    o += r(e.slice(t, n.index)), o += n[0], t = B.lastIndex;
+  for (; (n = D.exec(e)) !== null; )
+    o += r(e.slice(t, n.index)), o += n[0], t = D.lastIndex;
   return o += r(e.slice(t)), o;
 }
-function ft(e, r) {
-  return r.trim() ? ut(e, (o) => {
+function bt(e, r) {
+  return r.trim() ? kt(e, (o) => {
     let t = o;
     for (const n of r.split(/\r?\n/)) {
       const i = n.indexOf("=>");
@@ -525,8 +526,8 @@ function ft(e, r) {
     return t;
   }) : e;
 }
-const ht = /* @__PURE__ */ new Set(["NOTE", "TIP", "IMPORTANT", "WARNING", "CAUTION"]);
-function gt(e) {
+const vt = /* @__PURE__ */ new Set(["NOTE", "TIP", "IMPORTANT", "WARNING", "CAUTION"]);
+function wt(e) {
   e.core.ruler.after("block", "momark_alerts", (r) => {
     const o = r.tokens;
     for (let t = 0; t < o.length; t += 1) {
@@ -534,7 +535,7 @@ function gt(e) {
       const n = o[t + 2];
       if (!n || n.type !== "inline") continue;
       const i = /^\[!([A-Z]+)\]\s*\n?/.exec(n.content);
-      if (!i || !ht.has(i[1])) continue;
+      if (!i || !vt.has(i[1])) continue;
       const a = i[1].toLowerCase();
       o[t].attrJoin("class", `callout callout-${a}`), n.content = n.content.slice(i[0].length);
       const s = n.children?.[0];
@@ -542,7 +543,7 @@ function gt(e) {
     }
   });
 }
-function kt(e) {
+function yt(e) {
   const r = (o) => o.replace(/[&<>"]/g, (t) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[t] ?? t);
   e.block.ruler.before(
     "fence",
@@ -553,8 +554,8 @@ function kt(e) {
       if (i) return !0;
       let l = t + 1, m = !1;
       for (; l < n; l += 1) {
-        const k = o.bMarks[l] + o.tShift[l], u = o.eMarks[l];
-        if (/^\+\+\+\s*$/.test(o.src.slice(k, u))) {
+        const f = o.bMarks[l] + o.tShift[l], u = o.eMarks[l];
+        if (/^\+\+\+\s*$/.test(o.src.slice(f, u))) {
           m = !0;
           break;
         }
@@ -563,17 +564,17 @@ function kt(e) {
       const d = c[1].trim() || "点击展开", p = o.push("html_block", "", 0);
       if (p.block = !0, p.map = [t, t + 1], p.content = `<details class="momark-accordion"><summary>${r(d)}</summary>
 `, t + 1 < l) {
-        const k = o.src.slice(o.bMarks[t + 1], o.bMarks[l]);
-        k.trim() && o.md.block.parse(k, o.md, o.env, o.tokens);
+        const f = o.src.slice(o.bMarks[t + 1], o.bMarks[l]);
+        f.trim() && o.md.block.parse(f, o.md, o.env, o.tokens);
       }
-      const g = o.push("html_block", "", 0);
-      return g.block = !0, g.map = [l, l + 1], g.content = `</details>
+      const h = o.push("html_block", "", 0);
+      return h.block = !0, h.map = [l, l + 1], h.content = `</details>
 `, o.line = l + 1, !0;
     },
     { alt: ["paragraph", "reference", "blockquote", "list"] }
   );
 }
-const ie = {
+const ae = {
   x: "done",
   "✓": "done",
   "~": "doing",
@@ -585,12 +586,12 @@ const ie = {
   "×": "error",
   "": "todo",
   " ": "todo"
-}, vt = /* @__PURE__ */ new Set(["done", "doing", "todo", "milestone", "error"]);
-function bt(e) {
+}, _t = /* @__PURE__ */ new Set(["done", "doing", "todo", "milestone", "error"]);
+function xt(e) {
   const r = e.trim().toLowerCase();
-  return ie[r] ? ie[r] : vt.has(r) ? r : "todo";
+  return ae[r] ? ae[r] : _t.has(r) ? r : "todo";
 }
-function wt(e) {
+function Et(e) {
   const r = /<(audio|video)\b[^>]*>[\s\S]*?<\/\1\s*>|<(audio|video)\b[^>]*\/>/, o = /\balign\s*=\s*["'](left|center|right)["']/;
   function t(n) {
     const i = o.exec(n), a = n.replace(/\s+align\s*=\s*["'][^"']*["']/, "");
@@ -627,23 +628,23 @@ const P = {
   x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
   download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>'
 };
-function yt(e) {
+function St(e) {
   return '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + e + "</svg>";
 }
-function U(e) {
+function N(e) {
   return '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + e + "</svg>";
 }
-function ae(e) {
+function se(e) {
   return '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + e + "</svg>";
 }
-const _t = '<path d="M6 4.5a1 1 0 0 1 1.54-.84l11.2 7.5a1 1 0 0 1 0 1.68l-11.2 7.5A1 1 0 0 1 6 19.5z"/>', xt = '<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>';
-function se(e) {
+const At = '<path d="M6 4.5a1 1 0 0 1 1.54-.84l11.2 7.5a1 1 0 0 1 0 1.68l-11.2 7.5A1 1 0 0 1 6 19.5z"/>', Lt = '<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>';
+function ce(e) {
   if (!Number.isFinite(e) || e < 0) return "--:--";
   const r = Math.floor(e), o = Math.floor(r / 60), t = r % 60;
   return `${o}:${String(t).padStart(2, "0")}`;
 }
-function Et(e) {
-  const r = ae(_t), o = ae(xt);
+function $t(e) {
+  const r = se(At), o = se(Lt);
   e.querySelectorAll("audio").forEach((t) => {
     if (t.dataset.momarkAudioBound || t.closest(".momark-audio") || t.closest(".momark-preview-modal") || t.closest("[data-momark-ignore]")) return;
     t.dataset.momarkAudioBound = "1";
@@ -657,62 +658,62 @@ function Et(e) {
     a.className = "momark-audio", n && (a.title = n), a.innerHTML = `<div class="momark-audio__row"><div class="momark-audio__body"><div class="momark-audio__title">${x(i || "音频")}</div><div class="momark-audio__meta">--:--</div></div><button type="button" class="momark-audio__play" aria-label="播放">${r}</button></div><div class="momark-audio__track"><div class="momark-audio__bar"></div><div class="momark-audio__dot"></div></div>`, t.parentNode?.insertBefore(a, t), a.appendChild(t), t.controls = !1, t.preload = "metadata";
     const s = a.querySelector(".momark-audio__play"), c = a.querySelector(".momark-audio__track"), l = a.querySelector(".momark-audio__bar"), m = a.querySelector(".momark-audio__dot"), d = a.querySelector(".momark-audio__meta");
     if (!s || !c || !l || !m || !d) return;
-    let p = 0, g = 0;
-    const k = (h) => ((!p || h - g > 1e3) && (p = c.clientWidth, g = h), p), u = (h) => {
-      const _ = Math.min(1, Math.max(0, h)), E = k(performance.now());
+    let p = 0, h = 0;
+    const f = (k) => ((!p || k - h > 1e3) && (p = c.clientWidth, h = k), p), u = (k) => {
+      const _ = Math.min(1, Math.max(0, k)), E = f(performance.now());
       l.style.transform = `translateY(-50%) scaleX(${_})`, m.style.transform = `translateX(${_ * E}px)`;
     };
-    let w = "";
-    const y = (h) => {
+    let b = "";
+    const v = (k) => {
       const _ = Number.isFinite(t.duration) ? t.duration : 0;
-      u(_ > 0 ? h / _ : 0);
-      const E = `${Math.floor(h)}|${Math.floor(_)}`;
-      E !== w && (w = E, d.textContent = `${se(h)} / ${se(t.duration)}`);
+      u(_ > 0 ? k / _ : 0);
+      const E = `${Math.floor(k)}|${Math.floor(_)}`;
+      E !== b && (b = E, d.textContent = `${ce(k)} / ${ce(t.duration)}`);
     };
-    let S = performance.now(), b = 0, $ = !1, A = 0;
+    let A = performance.now(), y = 0, M = !1, S = 0;
     const L = () => {
-      if (b = 0, $ || t.paused || !t.duration) return;
-      const h = Math.min(
-        (performance.now() - S) / 1e3 * (t.playbackRate || 1),
+      if (y = 0, M || t.paused || !t.duration) return;
+      const k = Math.min(
+        (performance.now() - A) / 1e3 * (t.playbackRate || 1),
         0.5
       );
-      A = Math.max(
-        A,
-        Math.min(t.currentTime + h, t.duration)
-      ), y(A), b = requestAnimationFrame(L);
+      S = Math.max(
+        S,
+        Math.min(t.currentTime + k, t.duration)
+      ), v(S), y = requestAnimationFrame(L);
     }, T = () => {
-      b && cancelAnimationFrame(b), b = 0;
-    }, f = () => {
-      T(), S = performance.now(), A = t.currentTime, b = requestAnimationFrame(L);
-    }, v = (h) => {
-      s.innerHTML = h ? o : r, s.setAttribute("aria-label", h ? "暂停" : "播放"), a.classList.toggle("is-playing", h), h ? f() : (T(), A = t.currentTime, y(t.currentTime));
+      y && cancelAnimationFrame(y), y = 0;
+    }, g = () => {
+      T(), A = performance.now(), S = t.currentTime, y = requestAnimationFrame(L);
+    }, w = (k) => {
+      s.innerHTML = k ? o : r, s.setAttribute("aria-label", k ? "暂停" : "播放"), a.classList.toggle("is-playing", k), k ? g() : (T(), S = t.currentTime, v(t.currentTime));
     };
     t.addEventListener("timeupdate", () => {
-      $ || (S = performance.now(), (t.paused || !b) && y(t.currentTime));
+      M || (A = performance.now(), (t.paused || !y) && v(t.currentTime));
     }), t.addEventListener("seeked", () => {
-      $ || (S = performance.now(), A = t.currentTime, y(t.currentTime));
+      M || (A = performance.now(), S = t.currentTime, v(t.currentTime));
     }), s.addEventListener("click", () => {
       t.paused ? t.play() : t.pause();
-    }), t.addEventListener("play", () => v(!0)), t.addEventListener("pause", () => v(!1)), t.addEventListener("ended", () => {
-      t.currentTime = 0, v(!1);
+    }), t.addEventListener("play", () => w(!0)), t.addEventListener("pause", () => w(!1)), t.addEventListener("ended", () => {
+      t.currentTime = 0, w(!1);
     }), t.addEventListener("loadedmetadata", () => {
-      p = 0, y(t.currentTime);
-    }), t.readyState >= 1 && y(t.currentTime), c.addEventListener("pointerdown", (h) => {
+      p = 0, v(t.currentTime);
+    }), t.readyState >= 1 && v(t.currentTime), c.addEventListener("pointerdown", (k) => {
       if (!t.duration) return;
-      const _ = (H) => {
-        const R = c.getBoundingClientRect();
-        if (!t.duration || !R.width) return;
-        A = Math.min(1, Math.max(0, (H - R.left) / R.width)) * t.duration, t.currentTime = A, y(A);
+      const _ = (R) => {
+        const B = c.getBoundingClientRect();
+        if (!t.duration || !B.width) return;
+        S = Math.min(1, Math.max(0, (R - B.left) / B.width)) * t.duration, t.currentTime = S, v(S);
       };
-      $ = !0, T(), _(h.clientX);
-      const E = (H) => _(H.clientX), j = () => {
-        window.removeEventListener("pointermove", E), window.removeEventListener("pointerup", j), window.removeEventListener("pointercancel", j), $ = !1, t.paused || f();
+      M = !0, T(), _(k.clientX);
+      const E = (R) => _(R.clientX), I = () => {
+        window.removeEventListener("pointermove", E), window.removeEventListener("pointerup", I), window.removeEventListener("pointercancel", I), M = !1, t.paused || g();
       };
-      window.addEventListener("pointermove", E), window.addEventListener("pointerup", j), window.addEventListener("pointercancel", j);
+      window.addEventListener("pointermove", E), window.addEventListener("pointerup", I), window.addEventListener("pointercancel", I);
     });
   });
 }
-const At = {
+const Mt = {
   pdf: { kind: "pdf", label: "PDF 文档", icon: "fileText", badge: "PDF" },
   doc: { kind: "word", label: "Word 文档", icon: "fileText", badge: "DOC" },
   docx: { kind: "word", label: "Word 文档", icon: "fileText", badge: "DOC" },
@@ -767,13 +768,13 @@ const At = {
   msi: { kind: "app", label: "程序", icon: "package", badge: "MSI" },
   apk: { kind: "app", label: "程序", icon: "package", badge: "APK" },
   dmg: { kind: "app", label: "程序", icon: "package", badge: "DMG" }
-}, St = {
+}, Ct = {
   kind: "file",
   label: "文件",
   icon: "file",
   badge: ""
 };
-function Lt(e, r) {
+function Tt(e, r) {
   switch (e.kind) {
     case "pdf":
     case "image":
@@ -793,13 +794,13 @@ function Lt(e, r) {
       return !1;
   }
 }
-function Mt(e, r) {
+function Pt(e, r) {
   const o = r.split(/[?#]/)[0].split("/").pop() ?? "", t = o.lastIndexOf(".");
   if (t <= 0) return "";
-  const n = o.slice(t + 1).toLowerCase(), i = At[n] ?? St, a = i.kind === "file" ? n.toUpperCase().slice(0, 4) || "FILE" : i.badge, s = i.kind === "file" ? `${i.label} · ${a}` : i.label, c = Lt(i, n) ? `<button type="button" class="momark-file__btn" data-momark-action="preview" title="预览" aria-label="预览">${U(P.eye)}</button>` : "", l = r.replace(/ /g, "%20");
-  return `<div class="momark-file" data-momark-kind="${i.kind}" data-momark-src="${x(l)}"><span class="momark-file__icon momark-file__icon--${i.kind}">${yt(P[i.icon])}</span><div class="momark-file__body"><div class="momark-file__name">${x(e || r)}</div><div class="momark-file__meta">${x(s)}</div></div><div class="momark-file__actions">` + c + `<a href="${x(l)}" download title="下载" aria-label="下载">${U(P.download)}</a></div></div>`;
+  const n = o.slice(t + 1).toLowerCase(), i = Mt[n] ?? Ct, a = i.kind === "file" ? n.toUpperCase().slice(0, 4) || "FILE" : i.badge, s = i.kind === "file" ? `${i.label} · ${a}` : i.label, c = Tt(i, n) ? `<button type="button" class="momark-file__btn" data-momark-action="preview" title="预览" aria-label="预览">${N(P.eye)}</button>` : "", l = r.replace(/ /g, "%20");
+  return `<div class="momark-file" data-momark-kind="${i.kind}" data-momark-src="${x(l)}"><span class="momark-file__icon momark-file__icon--${i.kind}">${St(P[i.icon])}</span><div class="momark-file__body"><div class="momark-file__name">${x(e || r)}</div><div class="momark-file__meta">${x(s)}</div></div><div class="momark-file__actions">` + c + `<a href="${x(l)}" download title="下载" aria-label="下载">${N(P.download)}</a></div></div>`;
 }
-function $t(e) {
+function jt(e) {
   const r = /^\[([^\]]*)\]\(([^)"]+)\)$/;
   e.core.ruler.after("momark_media", "momark_file_card", (o) => {
     const t = o.tokens;
@@ -811,7 +812,7 @@ function $t(e) {
       if (!a.length || a.some((m) => !r.test(m))) continue;
       const s = [];
       for (const m of a) {
-        const d = r.exec(m), p = Mt(d[1], d[2].trim());
+        const d = r.exec(m), p = Pt(d[1], d[2].trim());
         if (!p) {
           s.length = 0;
           break;
@@ -825,7 +826,7 @@ function $t(e) {
     }
   });
 }
-function Ct(e) {
+function It(e) {
   const r = (o) => o.replace(/[&<>"]/g, (t) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[t] ?? t);
   e.block.ruler.before(
     "fence",
@@ -844,33 +845,129 @@ function Ct(e) {
       const m = [];
       let d = null;
       for (let u = t + 1; u < c; u += 1) {
-        const w = a(u), y = /^::[ \t]+(.*)$/.exec(w);
-        if (y) {
-          const S = y[1].trim(), b = /^\[([^\]]*)\]\s*(.*)$/.exec(S), $ = bt(b ? b[1] : ""), A = b ? b[2].trim() : S, L = /^(\d{4}[-/.]\d{1,2}(?:[-/.]\d{1,2})?)\s*(.*)$/.exec(A);
+        const b = a(u), v = /^::[ \t]+(.*)$/.exec(b);
+        if (v) {
+          const A = v[1].trim(), y = /^\[([^\]]*)\]\s*(.*)$/.exec(A), M = xt(y ? y[1] : ""), S = y ? y[2].trim() : A, L = /^(\d{4}[-/.]\d{1,2}(?:[-/.]\d{1,2})?)\s*(.*)$/.exec(S);
           d = {
-            status: $,
+            status: M,
             time: L ? L[1] : "",
-            title: L ? L[2].trim() : A,
+            title: L ? L[2].trim() : S,
             desc: []
           }, m.push(d);
-        } else d && d.desc.push(w);
+        } else d && d.desc.push(b);
       }
-      const p = s[1].trim(), g = m.map((u) => {
-        const w = u.desc.join(`
+      const p = s[1].trim(), h = m.map((u) => {
+        const b = u.desc.join(`
 `).trim();
-        return `<div class="momark-timeline__item momark-timeline__item--${u.status}"><span class="momark-timeline__node"></span><div class="momark-timeline__content">` + (u.time ? `<div class="momark-timeline__time">${r(u.time)}</div>` : "") + (u.title ? `<div class="momark-timeline__title">${r(u.title)}</div>` : "") + (w ? `<div class="momark-timeline__desc">${e.render(w)}</div>` : "") + "</div></div>";
+        return `<div class="momark-timeline__item momark-timeline__item--${u.status}"><span class="momark-timeline__node"></span><div class="momark-timeline__content">` + (u.time ? `<div class="momark-timeline__time">${r(u.time)}</div>` : "") + (u.title ? `<div class="momark-timeline__title">${r(u.title)}</div>` : "") + (b ? `<div class="momark-timeline__desc">${e.render(b)}</div>` : "") + "</div></div>";
       }).join(`
-`), k = o.push("html_block", "", 0);
-      return k.block = !0, k.map = [t, c + 1], k.content = '<div class="momark-timeline">' + (p ? `<div class="momark-timeline__header">${r(p)}</div>` : "") + `<div class="momark-timeline__body">
-${g}
+`), f = o.push("html_block", "", 0);
+      return f.block = !0, f.map = [t, c + 1], f.content = '<div class="momark-timeline">' + (p ? `<div class="momark-timeline__header">${r(p)}</div>` : "") + `<div class="momark-timeline__body">
+${h}
 </div></div>
 `, o.line = c + 1, !0;
     },
     { alt: ["paragraph", "reference", "blockquote", "list"] }
   );
 }
-function Tt(e) {
-  e.use(Z, "code-group", {
+function $e(e) {
+  switch (e.trim().split(/\s+/)[0]?.toLowerCase() ?? "") {
+    case "left":
+    case "l":
+      return "left";
+    case "center":
+    case "c":
+      return "center";
+    case "right":
+    case "r":
+      return "right";
+    case "justify":
+    case "j":
+      return "justify";
+    default:
+      return "";
+  }
+}
+function j(e, r) {
+  return e.src.slice(e.bMarks[r] + e.tShift[r], e.eMarks[r]);
+}
+function Me(e, r, o) {
+  for (let t = r + 1; t < o; t += 1)
+    if (/^:::[ \t]*$/.test(j(e, t))) return t;
+  return -1;
+}
+function zt(e) {
+  e.block.ruler.before(
+    "fence",
+    "momark_cols",
+    (r, o, t, n) => {
+      const i = /^:::[ \t]*(cols|2cols|3cols)\b[ \t]*(.*)$/.exec(j(r, o));
+      if (!i) return !1;
+      if (n) return !0;
+      const a = Me(r, o, t);
+      if (a < 0) return !1;
+      const s = $e(i[2]), c = i[1] === "2cols" ? 2 : i[1] === "3cols" ? 3 : 0, l = [[]];
+      for (let f = o + 1; f < a; f += 1) {
+        const u = j(r, f);
+        /^[ \t]*::[ \t]*$/.test(u) ? l.push([]) : l[l.length - 1].push(u);
+      }
+      for (; l.length > 1 && l[l.length - 1].join("").trim() === ""; ) l.pop();
+      let m = l;
+      if (c > 0)
+        for (m = m.slice(0, c); m.length < c; ) m.push([]);
+      const d = Math.max(m.length, 1), p = m.map((f) => `<div class="momark-cols__col">
+${e.render(f.join(`
+`).trim())}</div>`).join(`
+`), h = r.push("html_block", "", 0);
+      return h.block = !0, h.map = [o, a + 1], h.content = `<div class="momark-cols${s && s !== "left" ? ` momark-cols--${s}` : ""}" style="--cols:${d}">
+${p}
+</div>
+`, r.line = a + 1, !0;
+    },
+    { alt: ["paragraph", "reference", "blockquote", "list"] }
+  );
+}
+let le = 0;
+function qt(e) {
+  e.block.ruler.before(
+    "fence",
+    "momark_tabs",
+    (r, o, t, n) => {
+      const i = /^:::[ \t]*tabs\b[ \t]*(.*)$/.exec(j(r, o));
+      if (!i) return !1;
+      if (n) return !0;
+      const a = Me(r, o, t);
+      if (a < 0) return !1;
+      const s = $e(i[1]), c = [];
+      let l = null;
+      for (let u = o + 1; u < a; u += 1) {
+        const b = j(r, u), v = /^[ \t]*::[ \t]*(.*)$/.exec(b);
+        v ? (l && c.push(l), l = { title: v[1].trim(), body: [] }) : l && l.body.push(b);
+      }
+      l && c.push(l), c.length || c.push({ title: "选项卡", body: [] }), le += 1;
+      const m = `momark-tabs-${le}`, d = [], p = [], h = [];
+      c.forEach((u, b) => {
+        const v = `${m}-${b}`;
+        d.push(
+          `<input type="radio" class="momark-tabs__radio" name="${m}" id="${v}"${b === 0 ? " checked" : ""}>`
+        ), p.push(`<label class="momark-tabs__label" for="${v}">${x(u.title)}</label>`), h.push(
+          `<div class="momark-tabs__panel">
+${e.render(u.body.join(`
+`).trim())}</div>`
+        );
+      });
+      const f = r.push("html_block", "", 0);
+      return f.block = !0, f.map = [o, a + 1], f.content = `<div class="momark-tabs${s && s !== "left" ? ` momark-tabs--${s}` : ""}" style="--tabs:${c.length}">` + d.join("") + `<div class="momark-tabs__labels">${p.join("")}</div><div class="momark-tabs__panels">
+${h.join(`
+`)}
+</div></div>
+`, r.line = a + 1, !0;
+    },
+    { alt: ["paragraph", "reference", "blockquote", "list"] }
+  );
+}
+function Ut(e) {
+  e.use(K, "code-group", {
     render(r, o) {
       return r[o].nesting === 1 ? `<div class="momark-code-group"><div class="momark-code-group__tabs" role="tablist">${(r[o].meta?.tabs ?? []).map(
         (i, a) => `<button type="button" class="momark-code-group__tab${a === 0 ? " is-active" : ""}" data-tab="${a}">${x(i.label)}</button>`
@@ -901,7 +998,7 @@ function Tt(e) {
     }
   });
 }
-function Pt(e, r) {
+function Nt(e, r) {
   return `<div class="momark-mermaid" data-mermaid-light="${x(
     r.light
   )}" data-mermaid-dark="${x(
@@ -911,25 +1008,25 @@ function Pt(e, r) {
   )}</pre><div class="momark-mermaid__canvas"></div></div>
 `;
 }
-function jt(e) {
+function Ot(e) {
   return `<div class="momark-abc"><pre class="momark-abc__source">${x(
     e.trim()
   )}</pre><div class="momark-abc__canvas"></div></div>
 `;
 }
-function It(e) {
+function Ht(e) {
   return `<div class="momark-graphviz"><pre class="momark-graphviz__source">${x(
     e.trim()
   )}</pre><div class="momark-graphviz__canvas"></div></div>
 `;
 }
-function zt(e) {
+function Rt(e) {
   return `<div class="momark-chart"><pre class="momark-chart__source">${x(
     e.trim()
   )}</pre><div class="momark-chart__canvas"></div></div>
 `;
 }
-function ce(e, r = {}) {
+function me(e, r = {}) {
   if (!e.drawio) return null;
   const o = r.drawioBaseUrl || e.drawioBaseUrl;
   return {
@@ -938,7 +1035,7 @@ function ce(e, r = {}) {
     editable: r.drawioEditable ?? e.drawioEditable
   };
 }
-function qt(e, r) {
+function Bt(e, r) {
   const o = r.editable ? '<button type="button" class="momark-drawio__edit" data-drawio-edit>编辑</button>' : "";
   return `<div class="momark-drawio" data-drawio-base="${x(
     r.baseUrl
@@ -949,27 +1046,27 @@ function qt(e, r) {
   )}</pre><div class="momark-drawio__canvas"></div>${o}</div>
 `;
 }
-function Ut(e, r, o = { light: "default", dark: "dark" }, t = null) {
+function Dt(e, r, o = { light: "default", dark: "dark" }, t = null) {
   const n = e.renderer.rules.fence;
   e.renderer.rules.fence = (i, a, s, c, l) => {
     const m = i[a], d = m.info.trim().split(/\s+/)[0], p = d.toLowerCase();
-    if (p === "mermaid") return Pt(m.content, o);
-    if (p === "abc" && m.content.trim()) return jt(m.content);
+    if (p === "mermaid") return Nt(m.content, o);
+    if (p === "abc" && m.content.trim()) return Ot(m.content);
     if ((p === "dot" || p === "graphviz") && m.content.trim())
-      return It(m.content);
+      return Ht(m.content);
     if ((p === "chart" || p === "echarts") && m.content.trim())
-      return zt(m.content);
+      return Rt(m.content);
     if (p === "drawio" && t && m.content.trim())
-      return qt(m.content, t);
-    const g = Se(p), u = (g && (!r || r(g)) ? g : "") || (p ? "plaintext" : d);
+      return Bt(m.content, t);
+    const h = Ce(p), u = (h && (!r || r(h)) ? h : "") || (p ? "plaintext" : d);
     d && d !== u && (m.info = m.info.replace(d, u));
-    const w = m.meta ?? {};
-    let y = n ? n(i, a, s, c, l) : l.renderToken(i, a, s);
-    return p && !y.includes("data-language") && (y = y.replace("<pre", `<pre data-language="${x(p)}"`)), typeof w.groupIndex == "number" ? `<div class="momark-tab-panel${w.groupIndex === 0 ? " is-active" : ""}" data-panel="${w.groupIndex}">${y}</div>
-` : y;
+    const b = m.meta ?? {};
+    let v = n ? n(i, a, s, c, l) : l.renderToken(i, a, s);
+    return p && !v.includes("data-language") && (v = v.replace("<pre", `<pre data-language="${x(p)}"`)), typeof b.groupIndex == "number" ? `<div class="momark-tab-panel${b.groupIndex === 0 ? " is-active" : ""}" data-panel="${b.groupIndex}">${v}</div>
+` : v;
   };
 }
-const Nt = {
+const Ft = {
   "c++": "cpp",
   "c#": "csharp",
   "f#": "fsharp",
@@ -993,9 +1090,9 @@ const Nt = {
   ps1: "powershell",
   tex: "latex",
   htm: "html"
-}, le = /* @__PURE__ */ new Map(), Ot = {
-  "github-light": async () => Ee,
-  "github-dark": async () => Ae,
+}, de = /* @__PURE__ */ new Map(), Wt = {
+  "github-light": async () => Ae,
+  "github-dark": async () => Le,
   "github-light-default": () => import("@shikijs/themes/github-light-default"),
   "github-dark-default": () => import("@shikijs/themes/github-dark-default"),
   "github-dark-dimmed": () => import("@shikijs/themes/github-dark-dimmed"),
@@ -1041,8 +1138,8 @@ const Nt = {
   vesper: () => import("@shikijs/themes/vesper"),
   houston: () => import("@shikijs/themes/houston")
 };
-async function me(e, r) {
-  const o = Ot[e];
+async function pe(e, r) {
+  const o = Wt[e];
   if (!o)
     return console.warn(`[momark] 未收录代码主题 "${e}"，已回退`), r;
   try {
@@ -1052,21 +1149,21 @@ async function me(e, r) {
     return console.warn(`[momark] 代码主题 "${e}" 加载失败，已回退`, t), r;
   }
 }
-function Ht(e) {
-  const r = `${e.light}|${e.dark}`, o = le.get(r);
+function Gt(e) {
+  const r = `${e.light}|${e.dark}`, o = de.get(r);
   if (o) return o;
   const t = (async () => {
     const [n, i] = await Promise.all([
-      me(e.light, Ee),
-      me(e.dark, Ae)
-    ]), a = await Ze(Ke), s = await Ye({
+      pe(e.light, Ae),
+      pe(e.dark, Le)
+    ]), a = await tt(rt), s = await et({
       themes: [n, i],
       langs: [],
       engine: a
     });
     return {
       highlighter: s,
-      plugin: Je(s, {
+      plugin: Qe(s, {
         themes: { light: n.name || "github-light", dark: i.name || "github-dark" },
         defaultColor: !1,
         defaultLanguage: "plaintext"
@@ -1075,30 +1172,30 @@ function Ht(e) {
       loads: /* @__PURE__ */ new Map()
     };
   })().catch((n) => (console.warn("[momark] Shiki 初始化失败，已回退为纯文本代码块", n), null));
-  return le.set(r, t), t;
+  return de.set(r, t), t;
 }
-const de = /^[ \t]*(?:`{3,}|~{3,})[ \t]*([^\s`~]+)/gm;
-function Rt(e) {
+const ue = /^[ \t]*(?:`{3,}|~{3,})[ \t]*([^\s`~]+)/gm;
+function Vt(e) {
   const r = /* @__PURE__ */ new Set();
-  de.lastIndex = 0;
+  ue.lastIndex = 0;
   let o;
-  for (; (o = de.exec(e)) !== null; ) {
+  for (; (o = ue.exec(e)) !== null; ) {
     const t = o[1].toLowerCase();
     t && t !== "mermaid" && t !== "abc" && t !== "dot" && t !== "graphviz" && t !== "chart" && t !== "echarts" && r.add(t);
   }
   return Array.from(r);
 }
-function Se(e) {
+function Ce(e) {
   const r = e.trim().toLowerCase();
-  return !r || r === "text" || r === "plaintext" || r === "txt" ? null : Nt[r] ?? r;
+  return !r || r === "text" || r === "plaintext" || r === "txt" ? null : Ft[r] ?? r;
 }
-async function Bt(e, r) {
-  for (const o of Rt(r)) {
-    const t = Se(o);
+async function Xt(e, r) {
+  for (const o of Vt(r)) {
+    const t = Ce(o);
     if (!t || e.ready.has(t)) continue;
     let n = e.loads.get(t);
     n || (n = (async () => {
-      const i = ot[t];
+      const i = st[t];
       if (i)
         try {
           const a = await i(), s = a?.default ?? a;
@@ -1112,11 +1209,11 @@ async function Bt(e, r) {
     })(), e.loads.set(t, n)), await n;
   }
 }
-function Dt(e) {
+function Jt(e) {
   return e.replace(/!\[[^\]]*\]\([^)]*\)/g, "").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[*_`~]/g, "").trim();
 }
-const Ft = /* @__PURE__ */ new Set(["yellow", "green", "blue", "pink", "purple", "orange", "gray"]);
-function Wt(e) {
+const Yt = /* @__PURE__ */ new Set(["yellow", "green", "blue", "pink", "purple", "orange", "gray"]);
+function Zt(e) {
   e.core.ruler.before("footnote_tail", "momark_footnote_order", (r) => {
     const o = r.env?.footnotes, t = o?.list;
     if (!Array.isArray(t) || t.length < 2 || !t.every((s) => typeof s?.label == "string" && /^\d+$/.test(s.label)))
@@ -1134,8 +1231,8 @@ function Wt(e) {
     a(r.tokens);
   });
 }
-const pe = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i, Le = /^(?:left|center|right)$/;
-function Gt(e) {
+const fe = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i, Te = /^(?:left|center|right)$/;
+function Kt(e) {
   e.renderer.rules.mark_open = (r, o) => {
     let t = "yellow", n = "";
     const i = r[o + 1];
@@ -1145,14 +1242,14 @@ function Gt(e) {
         const l = c[1].trim().split(/[\s,]+/).filter(Boolean), m = [];
         let d = l.length > 0;
         for (const p of l) {
-          const g = p.indexOf(":"), k = g > 0 ? p.slice(0, g) : "", u = g > 0 ? p.slice(g + 1) : p;
-          if (k === "fs" && /^\d{1,3}(px)?$/.test(u))
+          const h = p.indexOf(":"), f = h > 0 ? p.slice(0, h) : "", u = h > 0 ? p.slice(h + 1) : p;
+          if (f === "fs" && /^\d{1,3}(px)?$/.test(u))
             n += `font-size:${Number.parseInt(u, 10)}px;`;
-          else if (!(k === "align" && Le.test(u))) if (k === "fg" && pe.test(u))
+          else if (!(f === "align" && Te.test(u))) if (f === "fg" && fe.test(u))
             n += `color:${u};`;
-          else if ((k === "bg" || g < 0) && pe.test(u))
+          else if ((f === "bg" || h < 0) && fe.test(u))
             n += `background-color:${u};`;
-          else if (g < 0 && Ft.has(u))
+          else if (h < 0 && Yt.has(u))
             m.push(u);
           else {
             d = !1;
@@ -1172,7 +1269,7 @@ function Gt(e) {
     ].filter(Boolean).join(" ")}"${n ? ` style="${n}"` : ""}>`;
   };
 }
-function Vt(e) {
+function Qt(e) {
   e.core.ruler.before("linkify", "ink_align", (r) => {
     const o = r.tokens;
     for (let t = 0; t < o.length; t += 1) {
@@ -1187,9 +1284,9 @@ function Vt(e) {
         if (!m || m.type !== "text") continue;
         const d = /^\{([^}]*)\}/.exec(m.content);
         if (!d) continue;
-        const p = d[1].trim().split(/[\s,]+/).find((g) => {
-          const k = g.indexOf(":");
-          return k > 0 && g.slice(0, k) === "align" && Le.test(g.slice(k + 1));
+        const p = d[1].trim().split(/[\s,]+/).find((h) => {
+          const f = h.indexOf(":");
+          return f > 0 && h.slice(0, f) === "align" && Te.test(h.slice(f + 1));
         });
         if (p) {
           n.attrSet("style", `text-align:${p.slice(6)}`);
@@ -1203,41 +1300,41 @@ function Vt(e) {
     }
   });
 }
-function Xt(e, r) {
+function er(e, r) {
   const o = r.extensions;
-  Vt(e), o.attrs && e.use(He), o.footnote && (e.use(De), Wt(e)), o.taskLists && (e.use(Xe, { enabled: !0, label: !0 }), e.core.ruler.before("github-task-lists", "momark_task_list_pad", (n) => {
+  Qt(e), o.attrs && e.use(Fe), o.footnote && (e.use(Ve), Zt(e)), o.taskLists && (e.use(Ke, { enabled: !0, label: !0 }), e.core.ruler.before("github-task-lists", "momark_task_list_pad", (n) => {
     for (const i of n.tokens) {
       if (i.type !== "inline" || !/^\[[ xX]\]$/.test(i.content)) continue;
       i.content += " ";
       const a = i.children?.[0];
       a?.type === "text" && (a.content += " ");
     }
-  })), o.deflist && e.use(Re), o.mark && (e.use(We), Gt(e)), o.sup && e.use(Ve), o.sub && e.use(Ge), o.emoji && e.use(Be);
-  for (const n of Object.keys(ne))
-    e.use(Z, n, {
+  })), o.deflist && e.use(We), o.mark && (e.use(Je), Kt(e)), o.sup && e.use(Ze), o.sub && e.use(Ye), o.emoji && e.use(Ge);
+  for (const n of Object.keys(ie))
+    e.use(K, n, {
       render(i, a) {
-        return i[a].nesting === 1 ? `<div class="callout callout-${n}"><p class="callout__title">${ne[n]}</p>
+        return i[a].nesting === 1 ? `<div class="callout callout-${n}"><p class="callout__title">${ie[n]}</p>
 ` : `</div>
 `;
       }
     });
-  for (const n of ["left", "center", "right"])
-    e.use(Z, n, {
+  for (const n of ["left", "center", "right", "justify"])
+    e.use(K, n, {
       render(i, a) {
         return i[a].nesting === 1 ? `<div class="momark-align momark-align--${n}">
 ` : `</div>
 `;
       }
     });
-  gt(e), wt(e), $t(e), Tt(e), kt(e), Ct(e), r.math && e.use(lt), e.use(re, {
-    slugify: mt,
+  wt(e), Et(e), jt(e), Ut(e), yt(e), It(e), zt(e), qt(e), r.math && e.use(ut), e.use(oe, {
+    slugify: ft,
     level: [1, 2, 3, 4],
-    permalink: re.permalink.linkInsideHeader({
+    permalink: oe.permalink.linkInsideHeader({
       symbol: "#",
       placement: "after",
       ariaHidden: !0
     })
-  }), r.externalLinks && e.use(Fe, {
+  }), r.externalLinks && e.use(Xe, {
     matcher: (n) => /^https?:\/\//i.test(n),
     attrs: { target: "_blank", rel: "noopener noreferrer" }
   });
@@ -1248,7 +1345,7 @@ function Xt(e, r) {
       const d = n[i + 1];
       m.push({
         level: Number(l.tag.slice(1)),
-        text: Dt(d?.content ?? ""),
+        text: Jt(d?.content ?? ""),
         id: l.attrGet("id") ?? ""
       });
     }
@@ -1259,12 +1356,12 @@ function Xt(e, r) {
       const a = n.tokens[i + 1];
       if (a?.type !== "inline" || a.content.trim().toUpperCase() !== "[TOC]") continue;
       const s = new n.Token("html_block", "", 0);
-      s.content = Q, n.tokens.splice(i, 3, s);
+      s.content = ee, n.tokens.splice(i, 3, s);
     }
   });
 }
-const Q = '<div class="momark-toc-slot"></div>';
-function Jt(e) {
+const ee = '<div class="momark-toc-slot"></div>';
+function tr(e) {
   if (!e.length) return "";
   const r = Math.min(...e.map((t) => t.level));
   return `<nav class="momark-toc-inline"><div class="momark-toc-inline__title">目录</div><ul class="momark-toc-inline__list">${e.map((t) => {
@@ -1274,9 +1371,9 @@ function Jt(e) {
     )}">${x(t.text)}</a></li>`;
   }).join("")}</ul></nav>`;
 }
-function Yt(e, r = []) {
+function rr(e, r = []) {
   const o = r.map((t) => t.toLowerCase());
-  return Qe.sanitize(e, {
+  return ot.sanitize(e, {
     ADD_ATTR: [
       "target",
       "rel",
@@ -1359,7 +1456,7 @@ function Yt(e, r = []) {
     ALLOW_DATA_ATTR: !0
   });
 }
-function Zt(e) {
+function or(e) {
   e.core.ruler.push("momark_source_lines", (r) => {
     for (const o of r.tokens) {
       if (!o.map || !(o.nesting === 1 || o.type === "fence" || o.type === "code_block" || o.type === "hr")) continue;
@@ -1368,36 +1465,36 @@ function Zt(e) {
     }
   });
 }
-function ue(e, r, o, t, n, i = null) {
-  const a = Oe({
+function he(e, r, o, t, n, i = null) {
+  const a = De({
     html: e.allowHtml || e.htmlWhiteList.length > 0,
     linkify: !0,
     breaks: e.breaks,
     typographer: !1
   });
-  return Xt(a, e), Zt(a), r && o && a.use(o), Ut(a, t, n ?? e.mermaidTheme, i), a;
+  return er(a, e), or(a), r && o && a.use(o), Dt(a, t, n ?? e.mermaidTheme, i), a;
 }
-async function Kt(e = {}) {
-  const r = pt(e);
+async function nr(e = {}) {
+  const r = gt(e);
   let o = 0;
   const t = /* @__PURE__ */ new Map(), n = /* @__PURE__ */ new Map(), i = (s) => {
-    const c = { ...r.codeTheme, ...s.codeTheme ?? {} }, l = { ...r.mermaidTheme, ...s.mermaidTheme ?? {} }, m = ce(r, s), d = `${c.light}|${c.dark}|${l.light}|${l.dark}|${m?.editable ? "1" : "0"}`, p = t.get(d);
+    const c = { ...r.codeTheme, ...s.codeTheme ?? {} }, l = { ...r.mermaidTheme, ...s.mermaidTheme ?? {} }, m = me(r, s), d = `${c.light}|${c.dark}|${l.light}|${l.dark}|${m?.editable ? "1" : "0"}`, p = t.get(d);
     if (p) return p;
-    const g = (async () => {
-      const k = r.highlight ? await Ht(c) : null, u = k ? (y) => k.ready.has(y) : void 0;
-      return { md: ue(
+    const h = (async () => {
+      const f = r.highlight ? await Gt(c) : null, u = f ? (v) => f.ready.has(v) : void 0;
+      return { md: he(
         r,
         r.highlight,
-        k?.plugin ?? null,
+        f?.plugin ?? null,
         u,
         l,
         m
-      ), shiki: k };
+      ), shiki: f };
     })();
-    return t.set(d, g), g;
+    return t.set(d, h), h;
   };
   return { options: r, render: async (s, c = {}) => {
-    const l = rt(s ?? ""), m = ft(l.content, r.customRules), d = {
+    const l = at(s ?? ""), m = bt(l.content, r.customRules), d = {
       toc: [],
       docId: `i${(o = (o + 1) % 1296).toString(36)}`,
       lineOffset: l.lineOffset
@@ -1405,33 +1502,33 @@ async function Kt(e = {}) {
     let p = "";
     try {
       const u = await i(c);
-      u.shiki && await Bt(u.shiki, m), p = await Promise.resolve(u.md.render(m, d));
+      u.shiki && await Xt(u.shiki, m), p = await Promise.resolve(u.md.render(m, d));
     } catch (u) {
       console.warn("[momark] 渲染失败，已回退为无高亮输出", u);
-      const w = { ...r.mermaidTheme, ...c.mermaidTheme ?? {} }, y = ce(r, c), S = `${w.light}|${w.dark}|${y?.editable ? "1" : "0"}`;
-      let b = n.get(S);
-      b || (b = ue(r, !1, null, void 0, w, y), n.set(S, b)), d.toc = [], p = await Promise.resolve(b.render(m, d));
+      const b = { ...r.mermaidTheme, ...c.mermaidTheme ?? {} }, v = me(r, c), A = `${b.light}|${b.dark}|${v?.editable ? "1" : "0"}`;
+      let y = n.get(A);
+      y || (y = he(r, !1, null, void 0, b, v), n.set(A, y)), d.toc = [], p = await Promise.resolve(y.render(m, d));
     }
-    p.includes(Q) && (p = p.split(Q).join(Jt(d.toc))), (c.sanitize ?? r.sanitize) && (p = Yt(p, c.htmlWhiteList ?? r.htmlWhiteList));
-    const k = typeof l.meta.title == "string" && l.meta.title.trim() ? l.meta.title.trim() : d.toc[0]?.text || "未命名文稿";
+    p.includes(ee) && (p = p.split(ee).join(tr(d.toc))), (c.sanitize ?? r.sanitize) && (p = rr(p, c.htmlWhiteList ?? r.htmlWhiteList));
+    const f = typeof l.meta.title == "string" && l.meta.title.trim() ? l.meta.title.trim() : d.toc[0]?.text || "未命名文稿";
     return {
       html: p,
       toc: d.toc,
       meta: l.meta,
       frontmatter: l.frontmatter,
-      stats: dt(l.content),
-      title: k
+      stats: ht(l.content),
+      title: f
     };
   } };
 }
-let D = null;
-function Qt(e = {}) {
-  return D || (D = Kt(e)), D;
+let F = null;
+function ir(e = {}) {
+  return F || (F = nr(e)), F;
 }
-async function Yr(e, r = {}) {
-  return (await Qt()).render(e, r);
+async function ro(e, r = {}) {
+  return (await ir()).render(e, r);
 }
-function er(e) {
+function ar(e) {
   e.querySelectorAll(".momark-code-group").forEach((r) => {
     if (r.dataset.enhanced === "true") return;
     const o = Array.from(r.querySelectorAll(".momark-code-group__tab")), t = Array.from(r.querySelectorAll(".momark-tab-panel"));
@@ -1446,61 +1543,61 @@ function er(e) {
   });
 }
 let C = null;
-function fe() {
+function ge() {
   C && (C.classList.remove("is-open"), document.documentElement.style.removeProperty("overflow"));
 }
-function tr(e, r) {
+function sr(e, r) {
   if (typeof document > "u") return;
   if (!C || !document.body.contains(C)) {
     const t = document.createElement("div");
     t.className = "momark-lightbox", t.setAttribute("role", "dialog"), t.setAttribute("aria-modal", "true");
     const n = document.createElement("img");
-    n.className = "momark-lightbox__image", t.appendChild(n), t.addEventListener("click", fe), document.body.appendChild(t), C = t, document.addEventListener("keydown", (i) => {
-      i.key === "Escape" && fe();
+    n.className = "momark-lightbox__image", t.appendChild(n), t.addEventListener("click", ge), document.body.appendChild(t), C = t, document.addEventListener("keydown", (i) => {
+      i.key === "Escape" && ge();
     });
   }
   const o = C.querySelector(".momark-lightbox__image");
   o && (o.src = e, o.alt = r, C.classList.add("is-open"), document.documentElement.style.overflow = "hidden");
 }
-function rr(e, r) {
+function cr(e, r) {
   e.querySelectorAll("img").forEach((o) => {
-    r.drawioEditable && o.dataset.type === "drawio" || (o.hasAttribute("loading") || o.setAttribute("loading", "lazy"), o.dataset.momarkZoom !== "true" && (o.closest(".momark-lightbox") || (o.dataset.momarkZoom = "true", o.addEventListener("click", () => tr(o.currentSrc || o.src, o.alt)))));
+    r.drawioEditable && o.dataset.type === "drawio" || (o.hasAttribute("loading") || o.setAttribute("loading", "lazy"), o.dataset.momarkZoom !== "true" && (o.closest(".momark-lightbox") || (o.dataset.momarkZoom = "true", o.addEventListener("click", () => sr(o.currentSrc || o.src, o.alt)))));
   });
 }
-let F = null;
-function or() {
-  return F || (F = new Function("url", "return import(url)")("https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs").then((r) => {
+let W = null;
+function lr() {
+  return W || (W = new Function("url", "return import(url)")("https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs").then((r) => {
     const o = r.default ?? r;
     return o.initialize({
       startOnLoad: !1,
       securityLevel: "strict",
       theme: document.documentElement.dataset.theme === "dark" ? "dark" : "default"
     }), o;
-  }).catch((r) => (console.warn("[momark] Mermaid 加载失败，保留源码展示", r), null))), F;
+  }).catch((r) => (console.warn("[momark] Mermaid 加载失败，保留源码展示", r), null))), W;
 }
-const W = /* @__PURE__ */ new WeakMap();
-function N(e, r, o = (t) => {
-  Me(t);
+const G = /* @__PURE__ */ new WeakMap();
+function O(e, r, o = (t) => {
+  Pe(t);
 }) {
-  if (typeof ResizeObserver > "u" || W.has(e)) return;
+  if (typeof ResizeObserver > "u" || G.has(e)) return;
   const t = new ResizeObserver(() => {
-    e.clientWidth < 40 || (t.disconnect(), W.delete(e), o(r));
+    e.clientWidth < 40 || (t.disconnect(), G.delete(e), o(r));
   });
-  t.observe(e), W.set(e, t);
+  t.observe(e), G.set(e, t);
 }
-function nr(e) {
+function mr(e) {
   const t = (e.closest("[data-theme]")?.dataset.theme ?? document.documentElement.dataset.theme) === "dark";
   return (t ? e.dataset.mermaidDark : e.dataset.mermaidLight)?.trim() || (t ? "dark" : "default");
 }
-async function Me(e) {
+async function Pe(e) {
   const r = Array.from(e.querySelectorAll(".momark-mermaid:not(.is-rendered)"));
   if (!r.length) return;
-  const o = await or();
+  const o = await lr();
   if (!o) return;
   let t = 0;
   for (const n of r) {
     if (n.clientWidth < 40) {
-      N(n, e);
+      O(n, e);
       continue;
     }
     const i = n.querySelector(".momark-mermaid__canvas"), a = n.querySelector(".momark-mermaid__source")?.textContent ?? "";
@@ -1510,7 +1607,7 @@ async function Me(e) {
         o.initialize({
           startOnLoad: !1,
           securityLevel: "strict",
-          theme: nr(n)
+          theme: mr(n)
         });
         const c = await o.render(s, a);
         if (c.svg.includes("translate(undefined, NaN)"))
@@ -1521,26 +1618,26 @@ async function Me(e) {
       }
   }
 }
-let G = null;
-const $e = "https://cdn.jsdelivr.net/npm/abcjs@6/dist/abcjs-basic-min.js", Ce = "https://cdn.jsdelivr.net/npm/@viz-js/viz@3/lib/viz-standalone.mjs", O = "https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js", Te = "https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js", Pe = "https://cdn.jsdelivr.net/npm/docx-preview@0.3.2/dist/docx-preview.min.js", je = "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js", Ie = "https://cdn.jsdelivr.net/npm/pptx-preview@1.0.7/dist/pptx-preview.umd.js";
-function ir(e = $e) {
+let V = null;
+const je = "https://cdn.jsdelivr.net/npm/abcjs@6/dist/abcjs-basic-min.js", Ie = "https://cdn.jsdelivr.net/npm/@viz-js/viz@3/lib/viz-standalone.mjs", H = "https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js", ze = "https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js", qe = "https://cdn.jsdelivr.net/npm/docx-preview@0.3.2/dist/docx-preview.min.js", Ue = "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js", Ne = "https://cdn.jsdelivr.net/npm/pptx-preview@1.0.7/dist/pptx-preview.umd.js";
+function dr(e = je) {
   if (typeof window > "u" || typeof document > "u")
     return Promise.resolve(null);
   const r = window;
-  return r.ABCJS ? Promise.resolve(r.ABCJS) : (G || (G = new Promise((o) => {
+  return r.ABCJS ? Promise.resolve(r.ABCJS) : (V || (V = new Promise((o) => {
     const t = document.createElement("script");
     t.src = e, t.async = !0, t.onload = () => o(r.ABCJS ?? null), t.onerror = () => o(null), document.head.appendChild(t);
-  }).then((o) => (o || console.warn("[momark] abcjs 加载失败，保留 ABC 源码展示"), o))), G);
+  }).then((o) => (o || console.warn("[momark] abcjs 加载失败，保留 ABC 源码展示"), o))), V);
 }
-async function ze(e, r) {
+async function Oe(e, r) {
   const o = Array.from(e.querySelectorAll(".momark-abc:not(.is-rendered)"));
   if (!o.length) return;
-  const t = await ir(r);
+  const t = await dr(r);
   if (t)
     for (const n of o) {
       if (n.clientWidth < 40) {
-        N(n, e, (s) => {
-          ze(s, r);
+        O(n, e, (s) => {
+          Oe(s, r);
         });
         continue;
       }
@@ -1557,26 +1654,26 @@ async function ze(e, r) {
         }
     }
 }
-let V = null;
-function ar(e = Ce) {
+let X = null;
+function pr(e = Ie) {
   if (typeof window > "u") return Promise.resolve(null);
-  if (!V) {
+  if (!X) {
     const r = new Function("url", "return import(url)"), o = typeof document < "u" ? new URL(e, document.baseURI).href : e;
-    V = r(o).then((t) => t.instance ? t.instance() : null).catch((t) => (console.warn("[momark] Graphviz 加载失败，保留 DOT 源码展示", t), null));
+    X = r(o).then((t) => t.instance ? t.instance() : null).catch((t) => (console.warn("[momark] Graphviz 加载失败，保留 DOT 源码展示", t), null));
   }
-  return V;
+  return X;
 }
-async function qe(e, r) {
+async function He(e, r) {
   const o = Array.from(
     e.querySelectorAll(".momark-graphviz:not(.is-rendered)")
   );
   if (!o.length) return;
-  const t = await ar(r);
+  const t = await pr(r);
   if (t)
     for (const n of o) {
       if (n.clientWidth < 40) {
-        N(n, e, (s) => {
-          qe(s, r);
+        O(n, e, (s) => {
+          He(s, r);
         });
         continue;
       }
@@ -1590,27 +1687,27 @@ async function qe(e, r) {
         }
     }
 }
-let X = null;
-function sr(e = O) {
+let J = null;
+function ur(e = H) {
   if (typeof window > "u" || typeof document > "u")
     return Promise.resolve(null);
   const r = window;
-  return r.echarts ? Promise.resolve(r.echarts) : (X || (X = new Promise((o) => {
+  return r.echarts ? Promise.resolve(r.echarts) : (J || (J = new Promise((o) => {
     const t = document.createElement("script");
     t.src = e, t.async = !0, t.onload = () => o(r.echarts ?? null), t.onerror = () => o(null), document.head.appendChild(t);
-  }).then((o) => (o || console.warn("[momark] ECharts 加载失败，保留图表配置展示"), o))), X);
+  }).then((o) => (o || console.warn("[momark] ECharts 加载失败，保留图表配置展示"), o))), J);
 }
-function cr() {
+function fr() {
   if (!(typeof document > "u"))
     return document.documentElement.dataset.theme === "dark" ? "dark" : void 0;
 }
-function lr(e, r) {
-  return r === O ? `https://cdn.jsdelivr.net/npm/echarts@4.9.0/map/json/${e}.json` : `${r.replace(/[^/]*$/, "")}map/${e}.json`;
+function hr(e, r) {
+  return r === H ? `https://cdn.jsdelivr.net/npm/echarts@4.9.0/map/json/${e}.json` : `${r.replace(/[^/]*$/, "")}map/${e}.json`;
 }
-const J = /* @__PURE__ */ new Map();
-function mr(e, r, o) {
+const Y = /* @__PURE__ */ new Map();
+function gr(e, r, o) {
   if (e.getMap(r)) return Promise.resolve();
-  const t = lr(r, o), n = J.get(t);
+  const t = hr(r, o), n = Y.get(t);
   if (n) return n;
   const i = fetch(t).then((a) => {
     if (!a.ok) throw new Error(`HTTP ${a.status}`);
@@ -1618,11 +1715,11 @@ function mr(e, r, o) {
   }).then((a) => {
     e.registerMap(r, a);
   }).catch((a) => {
-    throw J.delete(t), a;
+    throw Y.delete(t), a;
   });
-  return J.set(t, i), i;
+  return Y.set(t, i), i;
 }
-function dr(e) {
+function kr(e) {
   const r = /* @__PURE__ */ new Set(), o = Array.isArray(e.series) ? e.series : e.series ? [e.series] : [];
   for (const n of o)
     n?.type === "map" && r.add(typeof n.map == "string" && n.map ? n.map : "china");
@@ -1631,7 +1728,7 @@ function dr(e) {
     typeof n?.map == "string" && n.map && r.add(n.map);
   return Array.from(r);
 }
-function pr(e) {
+function br(e) {
   const r = e.trim();
   if (!r) throw new Error("空的图表配置");
   try {
@@ -1641,7 +1738,7 @@ function pr(e) {
     return JSON.parse(o);
   }
 }
-const ur = /* @__PURE__ */ new Set([
+const vr = /* @__PURE__ */ new Set([
   "line",
   "bar",
   "scatter",
@@ -1652,46 +1749,46 @@ const ur = /* @__PURE__ */ new Set([
   "pictorialBar",
   "custom"
 ]);
-function fr(e) {
+function wr(e) {
   if (e.grid !== void 0 || e.title !== void 0 || e.legend !== void 0 || e.dataZoom !== void 0 || e.visualMap !== void 0)
     return;
   const r = e.series;
-  (Array.isArray(r) ? r : r ? [r] : []).some((t) => t && ur.has(String(t.type))) && (e.grid = { top: 20, bottom: 8, left: 8, right: 16, containLabel: !0 });
+  (Array.isArray(r) ? r : r ? [r] : []).some((t) => t && vr.has(String(t.type))) && (e.grid = { top: 20, bottom: 8, left: 8, right: 16, containLabel: !0 });
 }
-async function Ue(e, r) {
+async function Re(e, r) {
   const o = Array.from(e.querySelectorAll(".momark-chart:not(.is-rendered)"));
   if (!o.length) return;
-  const t = await sr(r);
+  const t = await ur(r);
   if (t)
     for (const n of o) {
       if (n.clientWidth < 40) {
-        N(n, e, (s) => {
-          Ue(s, r);
+        O(n, e, (s) => {
+          Re(s, r);
         });
         continue;
       }
       const i = n.querySelector(".momark-chart__canvas"), a = n.querySelector(".momark-chart__source")?.textContent ?? "";
       if (!(!i || !a.trim()))
         try {
-          const s = pr(a);
-          fr(s);
-          for (const l of dr(s))
-            await mr(t, l, r || O);
-          const c = t.getInstanceByDom(i) ?? t.init(i, cr(), { renderer: "canvas" });
+          const s = br(a);
+          wr(s);
+          for (const l of kr(s))
+            await gr(t, l, r || H);
+          const c = t.getInstanceByDom(i) ?? t.init(i, fr(), { renderer: "canvas" });
           c.setOption(s, !0), c.resize(), n.classList.add("is-rendered"), typeof ResizeObserver == "function" && i.dataset.momarkChartObserved !== "true" && (i.dataset.momarkChartObserved = "true", new ResizeObserver(() => c.resize()).observe(i));
         } catch (s) {
           console.warn("[momark] 图表渲染失败", s), n.classList.add("is-failed");
         }
     }
 }
-const he = /* @__PURE__ */ new Map();
-function ee(e) {
+const ke = /* @__PURE__ */ new Map();
+function te(e) {
   return e.replace(/\/+$/, "") || "/drawio";
 }
-function hr(e) {
+function yr(e) {
   if (typeof window > "u" || typeof document > "u")
     return Promise.resolve(null);
-  const r = ee(e), o = he.get(r);
+  const r = te(e), o = ke.get(r);
   if (o) return o;
   const t = new Promise((n) => {
     const i = window;
@@ -1704,11 +1801,11 @@ function hr(e) {
       console.warn(`[momark] draw.io viewer 加载失败：${a.src}`), n(null);
     }, document.head.appendChild(a);
   });
-  return he.set(r, t), t;
+  return ke.set(r, t), t;
 }
-let z = null;
-const ge = 960, ke = 4e4;
-function gr(e) {
+let q = null;
+const be = 960, ve = 4e4;
+function _r(e) {
   return new Promise((r) => {
     if (typeof Image > "u") {
       r(0);
@@ -1718,11 +1815,11 @@ function gr(e) {
     o.onload = () => r(o.naturalWidth || 0), o.onerror = () => r(0), o.src = e;
   });
 }
-function Ne(e) {
+function Be(e) {
   if (typeof document > "u" || typeof window > "u")
     return Promise.resolve(null);
-  z?.();
-  const r = e.baseUrl || "/drawio", o = e.editorUrl || `${ee(r)}/index.html`, t = e.xml.trim(), n = e.image === !0;
+  q?.();
+  const r = e.baseUrl || "/drawio", o = e.editorUrl || `${te(r)}/index.html`, t = e.xml.trim(), n = e.image === !0;
   return new Promise((i) => {
     const a = document.createElement("div");
     a.className = "momark-drawio-modal";
@@ -1732,96 +1829,96 @@ function Ne(e) {
     s.src = `${o}${c}offline=1&lang=zh&embed=1&proto=json&spin=1&saveAndExit=0&noSaveBtn=0&noExitBtn=1&libraries=1`;
     const l = document.createElement("button");
     l.type = "button", l.className = "momark-drawio-modal__close", l.textContent = "关闭", a.append(s, l), document.body.appendChild(a), document.documentElement.style.overflow = "hidden";
-    let m = t, d = !1, p = 1, g = 0, k;
-    const u = (f) => {
+    let m = t, d = !1, p = 1, h = 0, f;
+    const u = (g) => {
       s.contentWindow?.postMessage(
-        typeof f == "string" ? f : JSON.stringify(f),
+        typeof g == "string" ? g : JSON.stringify(g),
         "*"
       );
-    }, w = (f) => {
-      typeof f == "string" && f.trim() && (m = f.trim()), n ? u({ action: "export", format: "xml" }) : typeof f == "string" && f.trim() ? b({ xml: f.trim() }) : u({ action: "export", format: "xml", xml: m });
-    }, y = () => {
-      let f = null;
+    }, b = (g) => {
+      typeof g == "string" && g.trim() && (m = g.trim()), n ? u({ action: "export", format: "xml" }) : typeof g == "string" && g.trim() ? y({ xml: g.trim() }) : u({ action: "export", format: "xml", xml: m });
+    }, v = () => {
+      let g = null;
       try {
-        f = s.contentDocument;
+        g = s.contentDocument;
       } catch {
-        f = null;
+        g = null;
       }
-      const v = f?.querySelector(".geTabContainer.geTabItem");
-      if (!f || !v || v.querySelector(".momark-drawio-save")) return;
-      const h = f.createElement("style");
-      h.textContent = '.momark-drawio-save{display:flex;align-items:center;align-self:center;flex-shrink:0;height:24px;margin:0 -15px 0 4px;padding:0 12px;border:0;border-radius:4px;background:#f08705;color:#fff;font:12px/1 "PingFang SC","Microsoft YaHei",sans-serif;cursor:pointer}.momark-drawio-save:hover{background:#df7c02}', f.head.appendChild(h);
-      const _ = f.createElement("button");
-      _.type = "button", _.className = "momark-drawio-save", _.textContent = "保存", _.title = "保存并关闭", _.addEventListener("click", () => w());
-      const E = v.querySelector('a[href*="github.com"]');
-      E ? E.after(_) : v.appendChild(_);
-    }, S = () => {
-      window.removeEventListener("message", L), window.removeEventListener("keydown", T), window.clearInterval(k), a.remove(), document.documentElement.style.overflow = "", z === S && (z = null);
-    }, b = (f) => {
-      d || (d = !0, S(), i(f));
+      const w = g?.querySelector(".geTabContainer.geTabItem");
+      if (!g || !w || w.querySelector(".momark-drawio-save")) return;
+      const k = g.createElement("style");
+      k.textContent = '.momark-drawio-save{display:flex;align-items:center;align-self:center;flex-shrink:0;height:24px;margin:0 -15px 0 4px;padding:0 12px;border:0;border-radius:4px;background:#f08705;color:#fff;font:12px/1 "PingFang SC","Microsoft YaHei",sans-serif;cursor:pointer}.momark-drawio-save:hover{background:#df7c02}', g.head.appendChild(k);
+      const _ = g.createElement("button");
+      _.type = "button", _.className = "momark-drawio-save", _.textContent = "保存", _.title = "保存并关闭", _.addEventListener("click", () => b());
+      const E = w.querySelector('a[href*="github.com"]');
+      E ? E.after(_) : w.appendChild(_);
+    }, A = () => {
+      window.removeEventListener("message", L), window.removeEventListener("keydown", T), window.clearInterval(f), a.remove(), document.documentElement.style.overflow = "", q === A && (q = null);
+    }, y = (g) => {
+      d || (d = !0, A(), i(g));
     };
-    function $(f) {
-      m = f.trim() || m, u({ action: "export", format: "png", xml: m });
+    function M(g) {
+      m = g.trim() || m, u({ action: "export", format: "png", xml: m });
     }
-    async function A(f) {
-      g += 1;
-      const v = await gr(f), h = v > ge, _ = f.length > ke;
-      if (!h && !_ || g >= 3 || v <= 0) {
-        b({ xml: m, image: f });
+    async function S(g) {
+      h += 1;
+      const w = await _r(g), k = w > be, _ = g.length > ve;
+      if (!k && !_ || h >= 3 || w <= 0) {
+        y({ xml: m, image: g });
         return;
       }
       let E = p;
-      if (h && (E = Math.min(E, p * (ge / v))), _ && (E = Math.min(
+      if (k && (E = Math.min(E, p * (be / w))), _ && (E = Math.min(
         E,
-        p * Math.sqrt(ke / f.length) * 0.92
+        p * Math.sqrt(ve / g.length) * 0.92
       )), E >= p - 0.01) {
-        b({ xml: m, image: f });
+        y({ xml: m, image: g });
         return;
       }
       p = E, u({ action: "export", format: "png", xml: m, scale: p });
     }
-    function L(f) {
-      if (f.source !== s.contentWindow) return;
-      let v = f.data;
-      if (typeof v == "string")
+    function L(g) {
+      if (g.source !== s.contentWindow) return;
+      let w = g.data;
+      if (typeof w == "string")
         try {
-          v = JSON.parse(v);
+          w = JSON.parse(w);
         } catch {
           return;
         }
-      if (!(!v || typeof v.event != "string")) {
-        if (v.event === "init") {
+      if (!(!w || typeof w.event != "string")) {
+        if (w.event === "init") {
           u({ action: "load", xml: t, autosave: 1 });
           return;
         }
-        if (v.event === "save") {
-          w(typeof v.xml == "string" ? v.xml : void 0);
+        if (w.event === "save") {
+          b(typeof w.xml == "string" ? w.xml : void 0);
           return;
         }
-        if (v.event === "export") {
-          const h = typeof v.data == "string" ? v.data : v.xml;
+        if (w.event === "export") {
+          const k = typeof w.data == "string" ? w.data : w.xml;
           if (n) {
-            if (v.format === "png" && typeof h == "string" && h) {
-              const _ = h.startsWith("data:") ? h : `data:image/png;base64,${h}`;
-              A(_);
+            if (w.format === "png" && typeof k == "string" && k) {
+              const _ = k.startsWith("data:") ? k : `data:image/png;base64,${k}`;
+              S(_);
               return;
             }
-            typeof h == "string" && h.trim() && (m = h.trim(), $(m));
+            typeof k == "string" && k.trim() && (m = k.trim(), M(m));
             return;
           }
-          typeof h == "string" && h.trim() && b({ xml: h.trim() });
+          typeof k == "string" && k.trim() && y({ xml: k.trim() });
           return;
         }
-        v.event === "exit" && b(null);
+        w.event === "exit" && y(null);
       }
     }
-    function T(f) {
-      f.key === "Escape" && b(null);
+    function T(g) {
+      g.key === "Escape" && y(null);
     }
-    s.addEventListener("load", y), k = window.setInterval(y, 500), window.addEventListener("message", L), window.addEventListener("keydown", T), l.addEventListener("click", () => b(null)), z = () => b(null);
+    s.addEventListener("load", v), f = window.setInterval(v, 500), window.addEventListener("message", L), window.addEventListener("keydown", T), l.addEventListener("click", () => y(null)), q = () => y(null);
   });
 }
-function kr(e) {
+function xr(e) {
   if (!e) return "";
   try {
     return decodeURIComponent(e);
@@ -1829,14 +1926,14 @@ function kr(e) {
     return e;
   }
 }
-function vr(e, r) {
+function Er(e, r) {
   r.drawioEditable && e.querySelectorAll('img[data-type="drawio"]').forEach((o) => {
     o.classList.add("momark-drawio-image--editable"), o.dataset.drawioImageBound !== "true" && (o.dataset.drawioImageBound = "true", o.title = "点击编辑 draw.io 图表", o.addEventListener(
       "click",
       (t) => {
         t.preventDefault(), t.stopImmediatePropagation();
-        const n = kr(o.dataset.xml || "");
-        n.trim() && Ne({ xml: n, image: !0, baseUrl: r.drawioBaseUrl }).then((i) => {
+        const n = xr(o.dataset.xml || "");
+        n.trim() && Be({ xml: n, image: !0, baseUrl: r.drawioBaseUrl }).then((i) => {
           if (!i) return;
           i.image && (o.src = i.image), o.dataset.xml = encodeURIComponent(i.xml);
           const a = o.closest(".momark-prose") ?? document, s = Array.from(a.querySelectorAll('img[data-type="drawio"]'));
@@ -1858,11 +1955,11 @@ function vr(e, r) {
     ));
   });
 }
-function br(e, r) {
+function Sr(e, r) {
   const o = e.querySelector(".momark-drawio__source");
   o && (o.textContent = r);
   const t = e.querySelector(".momark-drawio__canvas");
-  t && (t.removeAttribute("data-mxgraph"), t.innerHTML = ""), e.removeAttribute("data-drawio-ready"), e.classList.remove("is-failed"), te(e.parentElement ?? document);
+  t && (t.removeAttribute("data-mxgraph"), t.innerHTML = ""), e.removeAttribute("data-drawio-ready"), e.classList.remove("is-failed"), re(e.parentElement ?? document);
   const n = e.closest(".momark-prose") ?? document, i = Array.from(n.querySelectorAll(".momark-drawio"));
   e.dispatchEvent(
     new CustomEvent("momark:drawio-save", {
@@ -1872,22 +1969,22 @@ function br(e, r) {
     })
   );
 }
-const Y = /* @__PURE__ */ new WeakMap();
-async function te(e) {
+const Z = /* @__PURE__ */ new WeakMap();
+async function re(e) {
   const r = Array.from(e.querySelectorAll(".momark-drawio:not([data-drawio-ready])"));
   if (r.length)
     for (const o of r) {
       if (o.clientWidth < 40) {
-        if (typeof ResizeObserver > "u" || Y.has(o)) continue;
+        if (typeof ResizeObserver > "u" || Z.has(o)) continue;
         const m = new ResizeObserver(() => {
-          o.clientWidth < 40 || (m.disconnect(), Y.delete(o), te(e));
+          o.clientWidth < 40 || (m.disconnect(), Z.delete(o), re(e));
         });
-        m.observe(o), Y.set(o, m);
+        m.observe(o), Z.set(o, m);
         continue;
       }
-      const t = o.dataset.drawioBase || "/drawio", n = o.dataset.drawioEditor || `${ee(t)}/index.html`, i = o.querySelector(".momark-drawio__canvas"), s = o.querySelector(".momark-drawio__source")?.textContent?.trim() ?? "";
+      const t = o.dataset.drawioBase || "/drawio", n = o.dataset.drawioEditor || `${te(t)}/index.html`, i = o.querySelector(".momark-drawio__canvas"), s = o.querySelector(".momark-drawio__source")?.textContent?.trim() ?? "";
       if (!i || !s) continue;
-      const c = await hr(t);
+      const c = await yr(t);
       if (!c) {
         o.classList.add("is-failed");
         continue;
@@ -1911,16 +2008,16 @@ async function te(e) {
       const l = o.querySelector("[data-drawio-edit]");
       l && l.dataset.drawioBound !== "true" && (l.dataset.drawioBound = "true", l.addEventListener("click", () => {
         const m = o.querySelector(".momark-drawio__source")?.textContent?.trim() ?? "";
-        Ne({ xml: m, baseUrl: t, editorUrl: n }).then((d) => {
-          d && br(o, d.xml);
+        Be({ xml: m, baseUrl: t, editorUrl: n }).then((d) => {
+          d && Sr(o, d.xml);
         });
       }));
     }
 }
-const ve = /* @__PURE__ */ new WeakSet();
-function wr(e) {
+const we = /* @__PURE__ */ new WeakSet();
+function Ar(e) {
   const r = e;
-  !r || typeof r.addEventListener != "function" || ve.has(r) || (ve.add(r), r.addEventListener("click", (o) => {
+  !r || typeof r.addEventListener != "function" || we.has(r) || (we.add(r), r.addEventListener("click", (o) => {
     const t = o.target?.closest?.('a[href^="#fn"]');
     if (!t) return;
     const n = t.getAttribute("href");
@@ -1936,29 +2033,29 @@ function wr(e) {
     }
   }));
 }
-const be = /* @__PURE__ */ new Map();
-function yr(e) {
+const ye = /* @__PURE__ */ new Map();
+function Lr(e) {
   if (typeof window > "u" || typeof document > "u")
     return Promise.resolve(!1);
-  let r = be.get(e);
+  let r = ye.get(e);
   return r || (r = new Promise((o) => {
     const t = document.createElement("script");
     t.src = e, t.async = !0, t.onload = () => o(!0), t.onerror = () => o(!1), document.head.appendChild(t);
-  }), be.set(e, r)), r;
+  }), ye.set(e, r)), r;
 }
-async function q(e, r) {
+async function U(e, r) {
   const o = window;
-  return o[e] ? o[e] : !await yr(r) || !o[e] ? (console.warn(`[momark] 预览库加载失败：${e}（${r}）`), null) : o[e];
+  return o[e] ? o[e] : !await Lr(r) || !o[e] ? (console.warn(`[momark] 预览库加载失败：${e}（${r}）`), null) : o[e];
 }
-function _r(e, r = "预览加载失败：文件不存在或格式不支持") {
+function $r(e, r = "预览加载失败：文件不存在或格式不支持") {
   e.innerHTML = "";
   const o = document.createElement("div");
   o.className = "momark-file__preview-error", o.textContent = r, e.appendChild(o);
 }
-let we = !1;
-function xr() {
-  if (we || typeof SVGElement > "u") return;
-  we = !0;
+let _e = !1;
+function Mr() {
+  if (_e || typeof SVGElement > "u") return;
+  _e = !0;
   const e = SVGElement.prototype, r = e.setAttribute, o = e.setAttributeNS, t = (n) => typeof n == "string" && (n.includes("NaN") || n.includes("Infinity"));
   e.setAttribute = function(n, i) {
     if (!t(i))
@@ -1968,7 +2065,7 @@ function xr() {
       return o.call(this, n, i, a);
   };
 }
-async function Er(e, r, o) {
+async function Cr(e, r, o) {
   const t = e.dataset.momarkKind ?? "file", n = e.dataset.momarkSrc ?? "", i = e.querySelector(".momark-file__name")?.textContent ?? "";
   try {
     if (r.replaceChildren(), t === "pdf") {
@@ -1995,14 +2092,14 @@ async function Er(e, r, o) {
     if (!a.ok) throw new Error(`HTTP ${a.status}`);
     const s = await a.arrayBuffer();
     if (t === "word") {
-      if (!await q("JSZip", o.jszipUrl || Te)) throw new Error("JSZip 加载失败");
-      const l = await q("docx", o.docxPreviewUrl || Pe);
+      if (!await U("JSZip", o.jszipUrl || ze)) throw new Error("JSZip 加载失败");
+      const l = await U("docx", o.docxPreviewUrl || qe);
       if (!l) throw new Error("docx-preview 加载失败");
       await l.renderAsync(s, r);
       return;
     }
     if (t === "excel") {
-      const c = await q("XLSX", o.xlsxUrl || je);
+      const c = await U("XLSX", o.xlsxUrl || Ue);
       if (!c) throw new Error("xlsx 加载失败");
       const l = c.read(s, { type: "array" }), m = l.SheetNames?.[0];
       if (!m) throw new Error("工作簿为空");
@@ -2011,51 +2108,51 @@ async function Er(e, r, o) {
       return;
     }
     if (t === "ppt") {
-      const c = await q(
+      const c = await U(
         "pptxPreview",
-        o.pptxPreviewUrl || Ie
+        o.pptxPreviewUrl || Ne
       );
       if (!c) throw new Error("pptx-preview 加载失败");
       const l = typeof window < "u" ? Math.max(0, window.innerWidth - document.documentElement.clientWidth) : 0, m = Math.max(320, Math.round((r.clientWidth || 800) - l)), d = Math.max(240, Math.round(r.clientHeight || m * 0.5625));
-      xr(), c.init(r, { width: m, height: d, mode: "inline" }).preview(s);
+      Mr(), c.init(r, { width: m, height: d, mode: "inline" }).preview(s);
       return;
     }
     throw new Error(`该类型不支持本地预览：${t}`);
   } catch (a) {
     console.warn("[momark] 文件预览失败", a);
     const s = a instanceof TypeError;
-    _r(
+    $r(
       r,
       s ? "预览加载失败：无法读取文件，跨域受限或文件不存在" : "预览加载失败：文件不存在或格式不支持"
     );
   }
 }
-let M = null;
-function ye() {
-  M && (M.root.classList.remove("is-open"), window.setTimeout(() => {
-    M && !M.root.classList.contains("is-open") && M.body.replaceChildren();
+let $ = null;
+function xe() {
+  $ && ($.root.classList.remove("is-open"), window.setTimeout(() => {
+    $ && !$.root.classList.contains("is-open") && $.body.replaceChildren();
   }, 200));
 }
-function Ar() {
-  if (M) return M;
+function Tr() {
+  if ($) return $;
   const e = document.createElement("div");
-  return e.className = "momark-preview-modal", e.innerHTML = `<div class="momark-preview-modal__mask" data-momark-preview-close></div><div class="momark-preview-modal__dialog" role="dialog" aria-modal="true"><div class="momark-preview-modal__bar"><span class="momark-preview-modal__title"></span><a class="momark-preview-modal__download" download title="下载" aria-label="下载">${U(P.download)}</a><button type="button" class="momark-preview-modal__close" data-momark-preview-close title="关闭" aria-label="关闭">${U(P.x)}</button></div><div class="momark-preview-modal__body"></div></div>`, document.body.appendChild(e), e.querySelectorAll("[data-momark-preview-close]").forEach((r) => {
-    r.addEventListener("click", ye);
+  return e.className = "momark-preview-modal", e.innerHTML = `<div class="momark-preview-modal__mask" data-momark-preview-close></div><div class="momark-preview-modal__dialog" role="dialog" aria-modal="true"><div class="momark-preview-modal__bar"><span class="momark-preview-modal__title"></span><a class="momark-preview-modal__download" download title="下载" aria-label="下载">${N(P.download)}</a><button type="button" class="momark-preview-modal__close" data-momark-preview-close title="关闭" aria-label="关闭">${N(P.x)}</button></div><div class="momark-preview-modal__body"></div></div>`, document.body.appendChild(e), e.querySelectorAll("[data-momark-preview-close]").forEach((r) => {
+    r.addEventListener("click", xe);
   }), document.addEventListener("keydown", (r) => {
-    r.key === "Escape" && M?.root.classList.contains("is-open") && ye();
-  }), M = {
+    r.key === "Escape" && $?.root.classList.contains("is-open") && xe();
+  }), $ = {
     root: e,
     title: e.querySelector(".momark-preview-modal__title"),
     download: e.querySelector(".momark-preview-modal__download"),
     body: e.querySelector(".momark-preview-modal__body")
-  }, M;
+  }, $;
 }
-function Sr(e, r) {
-  const o = e.querySelector(".momark-file__name")?.textContent ?? "", t = e.dataset.momarkSrc ?? "", n = e.dataset.momarkKind ?? "file", i = Ar();
-  i.title.textContent = o || "文件预览", i.download.href = t, i.download.download = o, i.root.classList.toggle("momark-preview-modal--fill", n === "pdf" || n === "ppt"), i.body.innerHTML = '<div class="momark-file__preview-loading">预览加载中…</div>', i.root.classList.add("is-open"), Er(e, i.body, r);
+function Pr(e, r) {
+  const o = e.querySelector(".momark-file__name")?.textContent ?? "", t = e.dataset.momarkSrc ?? "", n = e.dataset.momarkKind ?? "file", i = Tr();
+  i.title.textContent = o || "文件预览", i.download.href = t, i.download.download = o, i.root.classList.toggle("momark-preview-modal--fill", n === "pdf" || n === "ppt"), i.body.innerHTML = '<div class="momark-file__preview-loading">预览加载中…</div>', i.root.classList.add("is-open"), Cr(e, i.body, r);
 }
-const _e = /* @__PURE__ */ new Map();
-function xe(e) {
+const Ee = /* @__PURE__ */ new Map();
+function Se(e) {
   if (!Number.isFinite(e) || e <= 0) return "";
   const r = ["B", "KB", "MB", "GB", "TB"];
   let o = e, t = 0;
@@ -2063,14 +2160,14 @@ function xe(e) {
     o /= 1024, t += 1;
   return `${t === 0 || o >= 100 ? Math.round(o) : o.toFixed(1)} ${r[t]}`;
 }
-function Lr(e) {
-  const r = _e.get(e);
+function jr(e) {
+  const r = Ee.get(e);
   if (r) return r;
   const o = (async () => {
     try {
       const t = await fetch(e, { method: "HEAD" });
       if (t.ok) {
-        const n = xe(Number(t.headers.get("content-length") ?? ""));
+        const n = Se(Number(t.headers.get("content-length") ?? ""));
         if (n) return n;
       }
     } catch {
@@ -2079,30 +2176,30 @@ function Lr(e) {
       const t = await fetch(e, { headers: { Range: "bytes=0-0" } });
       if (!t.ok) return "";
       const n = t.headers.get("content-range"), i = Number(n ? n.split("/").pop() : t.headers.get("content-length") ?? "");
-      return xe(i);
+      return Se(i);
     } catch {
       return "";
     }
   })();
-  return _e.set(e, o), o;
+  return Ee.set(e, o), o;
 }
-function Mr(e, r) {
+function Ir(e, r) {
   const o = Array.from(e.querySelectorAll(".momark-file:not(.is-bound)"));
   for (const t of o) {
     t.classList.add("is-bound"), t.addEventListener("pointerenter", () => {
       const i = t.dataset.momarkSrc ?? "", a = t.querySelector(".momark-file__meta");
-      !i || !a || t.dataset.momarkSized === "1" || (t.dataset.momarkSized = "1", Lr(i).then((s) => {
+      !i || !a || t.dataset.momarkSized === "1" || (t.dataset.momarkSized = "1", jr(i).then((s) => {
         s && (a.textContent = `${a.textContent} · ${s}`);
       }));
     });
     const n = t.querySelector('[data-momark-action="preview"]');
-    n && n.addEventListener("click", () => Sr(t, r));
+    n && n.addEventListener("click", () => Pr(t, r));
   }
 }
-function Zr(e = document, r = {}) {
-  typeof document > "u" || !e || (wr(e), e.querySelectorAll("video, audio").forEach((o) => {
+function oo(e = document, r = {}) {
+  typeof document > "u" || !e || (Ar(e), e.querySelectorAll("video, audio").forEach((o) => {
     o.controlsList = "nodownload", o.setAttribute("controlslist", "nodownload");
-  }), Et(e), e.querySelectorAll("pre.shiki, pre:not(.shiki)").forEach((o) => {
+  }), $t(e), e.querySelectorAll("pre.shiki, pre:not(.shiki)").forEach((o) => {
     const t = o;
     if (t.closest(".momark-code") || t.closest(".momark-mermaid") || t.closest(".momark-abc") || t.closest(".momark-graphviz") || t.closest(".momark-chart") || t.closest(".momark-drawio") || t.hasAttribute("data-momark-ignore")) return;
     const n = t.getAttribute("data-language") || "text", i = document.createElement("div");
@@ -2123,9 +2220,9 @@ function Zr(e = document, r = {}) {
         c.textContent = "复制";
       }, 1400);
     });
-  }), er(e), rr(e, r), vr(e, r), Me(e), ze(e, r.abcjsUrl), qe(e, r.graphvizUrl), Ue(e, r.echartsUrl), te(e), Mr(e, r));
+  }), ar(e), cr(e, r), Er(e, r), Pe(e), Oe(e, r.abcjsUrl), He(e, r.graphvizUrl), Re(e, r.echartsUrl), re(e), Ir(e, r));
 }
-function Kr(e) {
+function no(e) {
   if (typeof window > "u") return () => {
   };
   const { article: r } = e;
@@ -2156,13 +2253,14 @@ function Kr(e) {
   };
 }
 export {
-  dt as countStats,
-  Kt as createMomark,
-  Ne as editDrawio,
-  Zr as enhance,
-  Qt as getMomark,
-  Kr as observeReading,
-  Yr as render,
-  mt as slugify,
-  rt as splitFrontmatter
+  ht as countStats,
+  nr as createMomark,
+  Be as editDrawio,
+  so as emojiDefs,
+  oo as enhance,
+  ir as getMomark,
+  no as observeReading,
+  ro as render,
+  ft as slugify,
+  at as splitFrontmatter
 };

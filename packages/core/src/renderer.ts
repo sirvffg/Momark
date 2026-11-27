@@ -832,6 +832,161 @@ function timelinePlugin(md: MarkdownIt): void {
   )
 }
 
+/** 对齐 / 多列 / 选项卡的关键字（与 Cherry 语法一致，支持简写） */
+function normalizeLayoutAlign(raw: string): '' | 'left' | 'center' | 'right' | 'justify' {
+  const first = raw.trim().split(/\s+/)[0]?.toLowerCase() ?? ''
+  switch (first) {
+    case 'left':
+    case 'l':
+      return 'left'
+    case 'center':
+    case 'c':
+      return 'center'
+    case 'right':
+    case 'r':
+      return 'right'
+    case 'justify':
+    case 'j':
+      return 'justify'
+    default:
+      return ''
+  }
+}
+
+/** 行内取纯文本行（去掉行首缩进） */
+function blockLine(state: any, index: number): string {
+  return state.src.slice(state.bMarks[index] + state.tShift[index], state.eMarks[index])
+}
+
+/** 找到与 ::: 开头匹配的独占一行 ::: 收尾；找不到返回 -1 */
+function findPanelClose(state: any, startLine: number, endLine: number): number {
+  for (let i = startLine + 1; i < endLine; i += 1) {
+    if (/^:::[ \t]*$/.test(blockLine(state, i))) return i
+  }
+  return -1
+}
+
+/**
+ * 多列排版（Cherry 语法）：`::: cols [left|center|right|justify]` … `:::`
+ * 各列用独占一行的 `::` 分隔，列数由分隔符数量自动推断；旧别名 2cols / 3cols 固定列数
+ */
+function colsPlugin(md: MarkdownIt): void {
+  md.block.ruler.before(
+    'fence',
+    'momark_cols',
+    (state: any, startLine: number, endLine: number, silent: boolean) => {
+      const opened = /^:::[ \t]*(cols|2cols|3cols)\b[ \t]*(.*)$/.exec(blockLine(state, startLine))
+      if (!opened) return false
+      if (silent) return true
+      const closeLine = findPanelClose(state, startLine, endLine)
+      if (closeLine < 0) return false
+
+      const align = normalizeLayoutAlign(opened[2])
+      const fixed = opened[1] === '2cols' ? 2 : opened[1] === '3cols' ? 3 : 0
+      // 按独占一行的 :: 拆分各列
+      const columns: string[][] = [[]]
+      for (let i = startLine + 1; i < closeLine; i += 1) {
+        const text = blockLine(state, i)
+        if (/^[ \t]*::[ \t]*$/.test(text)) columns.push([])
+        else columns[columns.length - 1].push(text)
+      }
+      while (columns.length > 1 && columns[columns.length - 1].join('').trim() === '') columns.pop()
+      let parts = columns
+      if (fixed > 0) {
+        parts = parts.slice(0, fixed)
+        while (parts.length < fixed) parts.push([])
+      }
+      const count = Math.max(parts.length, 1)
+      const cols = parts
+        .map((col) => `<div class="momark-cols__col">\n${md.render(col.join('\n').trim())}</div>`)
+        .join('\n')
+      const token = state.push('html_block', '', 0)
+      token.block = true
+      token.map = [startLine, closeLine + 1]
+      token.content = `<div class="momark-cols${
+        align && align !== 'left' ? ` momark-cols--${align}` : ''
+      }" style="--cols:${count}">\n${cols}\n</div>\n`
+      state.line = closeLine + 1
+      return true
+    },
+    { alt: ['paragraph', 'reference', 'blockquote', 'list'] }
+  )
+}
+
+/** tabs 组序号：同一页多次渲染（预览 / 所见）用不同 radio name，避免互相干扰 */
+let tabsSeed = 0
+
+/**
+ * 选项卡（Cherry 语法）：`::: tabs [align]` … `:::`
+ * 每个 tab 以行首 `:: 标题` 起头，其后行为面板内容；CSS-only（radio + label）切换，无需 JS
+ */
+function tabsPlugin(md: MarkdownIt): void {
+  md.block.ruler.before(
+    'fence',
+    'momark_tabs',
+    (state: any, startLine: number, endLine: number, silent: boolean) => {
+      const opened = /^:::[ \t]*tabs\b[ \t]*(.*)$/.exec(blockLine(state, startLine))
+      if (!opened) return false
+      if (silent) return true
+      const closeLine = findPanelClose(state, startLine, endLine)
+      if (closeLine < 0) return false
+
+      const align = normalizeLayoutAlign(opened[1])
+      interface TabItem {
+        title: string
+        body: string[]
+      }
+      const items: TabItem[] = []
+      let current: TabItem | null = null
+      for (let i = startLine + 1; i < closeLine; i += 1) {
+        const text = blockLine(state, i)
+        const mark = /^[ \t]*::[ \t]*(.*)$/.exec(text)
+        if (mark) {
+          if (current) items.push(current)
+          current = { title: mark[1].trim(), body: [] }
+        } else if (current) {
+          current.body.push(text)
+        }
+      }
+      if (current) items.push(current)
+      if (!items.length) items.push({ title: '选项卡', body: [] })
+
+      tabsSeed += 1
+      const group = `momark-tabs-${tabsSeed}`
+      const inputs: string[] = []
+      const labels: string[] = []
+      const panels: string[] = []
+      items.forEach((item, index) => {
+        const id = `${group}-${index}`
+        inputs.push(
+          `<input type="radio" class="momark-tabs__radio" name="${group}" id="${id}"${
+            index === 0 ? ' checked' : ''
+          }>`
+        )
+        labels.push(`<label class="momark-tabs__label" for="${id}">${escapeHtml(item.title)}</label>`)
+        panels.push(
+          `<div class="momark-tabs__panel">\n${md.render(item.body.join('\n').trim())}</div>`
+        )
+      })
+
+      const token = state.push('html_block', '', 0)
+      token.block = true
+      token.map = [startLine, closeLine + 1]
+      token.content =
+        `<div class="momark-tabs${
+          align && align !== 'left' ? ` momark-tabs--${align}` : ''
+        }" style="--tabs:${items.length}">` +
+        inputs.join('') +
+        `<div class="momark-tabs__labels">${labels.join('')}</div>` +
+        `<div class="momark-tabs__panels">\n${panels.join('\n')}\n</div>` +
+        '</div>\n'
+      state.line = closeLine + 1
+      return true
+    },
+    { alt: ['paragraph', 'reference', 'blockquote', 'list'] }
+  )
+}
+
 interface CodeGroupTab {
   label: string
   index: number
@@ -1375,8 +1530,8 @@ function setupPlugins(md: MarkdownIt, options: ResolvedOptions): void {
     })
   }
 
-  // 对齐容器：::: left / ::: center / ::: right
-  for (const name of ['left', 'center', 'right'] as const) {
+  // 对齐容器：::: left / ::: center / ::: right / ::: justify
+  for (const name of ['left', 'center', 'right', 'justify'] as const) {
     md.use(container, name, {
       render(tokens: any[], index: number) {
         if (tokens[index].nesting === 1) {
@@ -1393,6 +1548,8 @@ function setupPlugins(md: MarkdownIt, options: ResolvedOptions): void {
   codeGroupPlugin(md)
   accordionPlugin(md)
   timelinePlugin(md)
+  colsPlugin(md)
+  tabsPlugin(md)
   if (options.math) md.use(mathPlugin)
 
   md.use(anchor, {

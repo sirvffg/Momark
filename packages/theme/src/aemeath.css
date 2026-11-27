@@ -204,6 +204,99 @@
 .momark-prose .momark-align--left { text-align: left; }
 .momark-prose .momark-align--center { text-align: center; }
 .momark-prose .momark-align--right { text-align: right; }
+.momark-prose .momark-align--justify { text-align: justify; }
+
+/* ---------- 多列排版（::: cols，语义对齐 Cherry） ---------- */
+
+.momark-prose .momark-cols {
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr));
+  gap: 0;
+  margin: 1em 0;
+  width: 100%;
+  box-sizing: border-box;
+}
+.momark-prose .momark-cols__col {
+  min-width: 0;
+  box-sizing: border-box;
+  line-height: 1.82;
+  overflow-wrap: break-word;
+}
+.momark-prose .momark-cols__col > *:first-child { margin-top: 0; }
+.momark-prose .momark-cols__col > *:last-child { margin-bottom: 0; }
+.momark-prose .momark-cols__col + .momark-cols__col {
+  border-left: 1px solid var(--momark-line);
+  padding-left: 16px;
+}
+.momark-prose .momark-cols__col:not(:last-child) { padding-right: 16px; }
+.momark-prose .momark-cols--center { text-align: center; }
+.momark-prose .momark-cols--right { text-align: right; }
+.momark-prose .momark-cols--justify { text-align: justify; }
+
+/* ---------- 选项卡（::: tabs，CSS-only radio 切换，语义对齐 Cherry） ---------- */
+
+.momark-prose .momark-tabs {
+  position: relative;
+  margin: 1em 0;
+  width: 100%;
+  box-sizing: border-box;
+}
+.momark-prose .momark-tabs__radio {
+  position: absolute;
+  width: 0;
+  height: 0;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.momark-prose .momark-tabs__labels {
+  display: flex;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--momark-line);
+}
+.momark-prose .momark-tabs__label {
+  padding: 8px 16px;
+  margin-bottom: -1px;
+  border-bottom: 2px solid transparent;
+  color: var(--momark-text-soft);
+  font-weight: 500;
+  line-height: 1.5;
+  cursor: pointer;
+  user-select: none;
+  transition: color .15s ease, border-color .15s ease, background-color .15s ease;
+}
+.momark-prose .momark-tabs__label:hover { background: var(--momark-hover); }
+.momark-prose .momark-tabs__panels { padding: 12px 0; }
+.momark-prose .momark-tabs__panel { display: none; line-height: 1.82; overflow-wrap: break-word; }
+.momark-prose .momark-tabs__panel > *:first-child { margin-top: 0; }
+.momark-prose .momark-tabs__panel > *:last-child { margin-bottom: 0; }
+.momark-prose .momark-tabs--center { text-align: center; }
+.momark-prose .momark-tabs--right { text-align: right; }
+.momark-prose .momark-tabs--justify { text-align: justify; }
+
+/* 选中态：radio 与 labels / panels 同级，用 ~ 与 nth 选择器实现纯 CSS 切换 */
+.momark-prose .momark-tabs__radio:nth-of-type(1):checked ~ .momark-tabs__labels > :nth-child(1),
+.momark-prose .momark-tabs__radio:nth-of-type(2):checked ~ .momark-tabs__labels > :nth-child(2),
+.momark-prose .momark-tabs__radio:nth-of-type(3):checked ~ .momark-tabs__labels > :nth-child(3),
+.momark-prose .momark-tabs__radio:nth-of-type(4):checked ~ .momark-tabs__labels > :nth-child(4),
+.momark-prose .momark-tabs__radio:nth-of-type(5):checked ~ .momark-tabs__labels > :nth-child(5),
+.momark-prose .momark-tabs__radio:nth-of-type(6):checked ~ .momark-tabs__labels > :nth-child(6),
+.momark-prose .momark-tabs__radio:nth-of-type(7):checked ~ .momark-tabs__labels > :nth-child(7),
+.momark-prose .momark-tabs__radio:nth-of-type(8):checked ~ .momark-tabs__labels > :nth-child(8) {
+  color: var(--momark-primary);
+  border-bottom-color: var(--momark-primary);
+}
+.momark-prose .momark-tabs__radio:nth-of-type(1):checked ~ .momark-tabs__panels > :nth-child(1),
+.momark-prose .momark-tabs__radio:nth-of-type(2):checked ~ .momark-tabs__panels > :nth-child(2),
+.momark-prose .momark-tabs__radio:nth-of-type(3):checked ~ .momark-tabs__panels > :nth-child(3),
+.momark-prose .momark-tabs__radio:nth-of-type(4):checked ~ .momark-tabs__panels > :nth-child(4),
+.momark-prose .momark-tabs__radio:nth-of-type(5):checked ~ .momark-tabs__panels > :nth-child(5),
+.momark-prose .momark-tabs__radio:nth-of-type(6):checked ~ .momark-tabs__panels > :nth-child(6),
+.momark-prose .momark-tabs__radio:nth-of-type(7):checked ~ .momark-tabs__panels > :nth-child(7),
+.momark-prose .momark-tabs__radio:nth-of-type(8):checked ~ .momark-tabs__panels > :nth-child(8) {
+  display: block;
+}
 
 .momark-prose sup,
 .momark-prose sub { font-size: .74em; }
