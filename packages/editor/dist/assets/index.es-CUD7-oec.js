@@ -1,5 +1,5 @@
-import { c as Va, g as tl } from "./standalone-a6jsoPYm.js";
-import { _ as La } from "./jspdf.es.min-D5MEZJTL.js";
+import { c as Va, g as tl } from "./standalone-BZzHCZc_.js";
+import { _ as La } from "./jspdf.es.min-CJd39PCT.js";
 var hn = {}, fn = {}, cr, cn;
 function Q() {
   if (cn) return cr;
