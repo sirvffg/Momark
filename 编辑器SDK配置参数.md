@@ -26,6 +26,7 @@
 | `title` | `string` | `''` | 文稿标题；未传或为空时标题栏中间留空 |
 | `placeholder` | `string` | `'从这里开始书写…'` | 编辑区为空时的占位文案 |
 | `upload` | `(file: File, kind: MomarkUploadKind) => Promise<string> \| string` | `undefined` | 文件上传适配器，返回可写入 Markdown 的 URL |
+| `saveFormat` | `'md' \| 'html' \| 'both'` | `'md'` | 点保存时回传的内容：仅 Markdown / 仅渲染后的 HTML / 两者都回传 |
 
 `MomarkUploadKind` 取值：
 
@@ -46,7 +47,17 @@
 | --- | --- | --- |
 | `update:modelValue` | `(markdown: string)` | 内容变化，`v-model` 使用 |
 | `change` | `(markdown: string)` | 内容变化，便于监听 |
-| `save` | `{ id: string; title: string; markdown: string }` | 点击保存；未传 `title` 时回落为 `Momark` |
+| `save` | `{ id: string; title: string; markdown: string; html?: string }` | 点击保存；`saveFormat` 含 `html` 时附带 `html`。未传 `title` 时回落为 `Momark` |
+
+`saveFormat` 取值：
+
+| 值 | `save` 回调内容 | 说明 |
+| --- | --- | --- |
+| `md` | `markdown` | 默认，立即回调，不做额外渲染 |
+| `html` | `markdown` + `html` | 先把正文渲染成完整 HTML 文档（图表已静态化），再回调 |
+| `both` | `markdown` + `html` | 同上，Markdown 和 HTML 一起拿到 |
+
+`html` 是带内联样式、可直接另存为 `.html` 打开的单文件文档；生成过程与「导出 HTML」一致，耗时取决于文档里图表数量，期间状态栏会显示「正在生成 HTML…」。
 
 ### 2.3 示例
 
@@ -66,7 +77,7 @@ async function upload(file: File, kind: string) {
   return (await res.json()).url
 }
 
-function save(payload: { id: string; title: string; markdown: string }) {
+function save(payload: { id: string; title: string; markdown: string; html?: string }) {
   return fetch(`/api/posts/${payload.id}/markdown`, {
     method: 'PUT',
     body: JSON.stringify(payload)
@@ -80,6 +91,7 @@ function save(payload: { id: string; title: string; markdown: string }) {
     theme="auto"
     title="我的草稿"
     placeholder="写点什么…"
+    save-format="both"
     :upload="upload"
     @save="save"
   />
@@ -92,13 +104,14 @@ function save(payload: { id: string; title: string; markdown: string }) {
 
 ### 3.1 attributes
 
-只监听这三个属性，改动后实时生效：
+只监听这四个属性，改动后实时生效：
 
 | 属性 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
 | `value` | `string` | `''` | Markdown 原文（等价的初始化方式） |
 | `theme` | `'light' \| 'dark' \| 'auto'` | `'auto'` | 主题 |
 | `title` | `string` | `''` | 标题栏文案 |
+| `save-format` | `'md' \| 'html' \| 'both'` | `'md'` | 保存时回传的内容格式 |
 
 `placeholder` 不能通过 attribute 设置，使用组件默认值。
 
@@ -107,13 +120,14 @@ function save(payload: { id: string; title: string; markdown: string }) {
 | 属性 | 类型 | 说明 |
 | --- | --- | --- |
 | `uploadFile` | `(file: File, kind: MomarkUploadKind) => Promise<string> \| string` | 注入上传实现，同 Vue 的 `upload` |
+| `saveFormat` | `'md' \| 'html' \| 'both'` | 保存格式，等价于 `save-format` attribute |
 
 ### 3.3 事件
 
 | 事件 | `event.detail` |
 | --- | --- |
 | `momark:change` | `{ markdown: string }` |
-| `momark:save` | `{ id: string; title: string; markdown: string }` |
+| `momark:save` | `{ id: string; title: string; markdown: string; html?: string }` |
 
 ### 3.4 示例
 
@@ -154,9 +168,10 @@ function save(payload: { id: string; title: string; markdown: string }) {
 
 | 消息 | payload | 说明 |
 | --- | --- | --- |
-| `momark:init` | `{ markdown: string; theme: 'light' \| 'dark' }` | 初始化内容和主题 |
+| `momark:init` | `{ markdown: string; theme: 'light' \| 'dark'; saveFormat?: 'md' \| 'html' \| 'both' }` | 初始化内容、主题与保存格式 |
 | `momark:setValue` | `{ markdown: string }` | 外部改写内容 |
 | `momark:setTheme` | `{ theme: 'light' \| 'dark' }` | 切换主题 |
+| `momark:setSaveFormat` | `{ saveFormat: 'md' \| 'html' \| 'both' }` | 运行时切换保存格式 |
 | `momark:upload-result` | `{ url: string }` 或 `{ error: string }` | 回传上传结果，`requestId` 必须与请求一致 |
 
 ### 4.2 iframe → 宿主
@@ -165,7 +180,7 @@ function save(payload: { id: string; title: string; markdown: string }) {
 | --- | --- | --- |
 | `momark:ready` | 无 | 编辑器就绪 |
 | `momark:change` | `{ markdown: string }` | 内容变化 |
-| `momark:save` | `{ id: string; title: string; markdown: string }` | 保存 |
+| `momark:save` | `{ id: string; title: string; markdown: string; html?: string }` | 保存 |
 | `momark:upload-request` | `{ file: File; kind: MomarkUploadKind; name: string; size: number; type: string }` | 请求宿主上传，宿主需用同一 `requestId` 回 `momark:upload-result` |
 
 上传超时时间为 30 秒。

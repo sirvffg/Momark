@@ -1,12 +1,17 @@
 import { createApp, h, nextTick, ref, watch } from 'vue'
 import { MomarkEditor } from '@momark/editor'
-import type { MomarkSavePayload, MomarkUploadHandler } from '@momark/editor'
+import type { MomarkSaveFormat, MomarkSavePayload, MomarkUploadHandler } from '@momark/editor'
 
 type Theme = 'light' | 'dark'
 
 const markdown = ref('')
 const theme = ref<Theme>('light')
+const saveFormat = ref<MomarkSaveFormat>('md')
 const uploadTimeout = 30_000
+
+function toSaveFormat(value: unknown): MomarkSaveFormat {
+  return value === 'html' || value === 'both' ? value : 'md'
+}
 
 let lastInbound = ''
 const pendingUploads = new Map<
@@ -51,6 +56,10 @@ window.addEventListener('message', (event) => {
     case 'momark:init':
       applyValue(String(data.payload?.markdown ?? ''))
       theme.value = data.payload?.theme === 'dark' ? 'dark' : 'light'
+      saveFormat.value = toSaveFormat(data.payload?.saveFormat)
+      break
+    case 'momark:setSaveFormat':
+      saveFormat.value = toSaveFormat(data.payload?.saveFormat)
       break
     case 'momark:setValue':
       applyValue(String(data.payload?.markdown ?? ''))
@@ -82,6 +91,7 @@ const app = createApp({
         autosave: false,
         persist: false,
         upload,
+        saveFormat: saveFormat.value,
         'onUpdate:modelValue': (value: string) => {
           markdown.value = value
         },

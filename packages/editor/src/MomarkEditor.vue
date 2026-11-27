@@ -11,6 +11,7 @@
           active
           :placeholder="placeholder"
           :upload="upload"
+          :save-format="saveFormat"
           @save="save"
           @patch="patchState"
           @update:content="updateContent"
@@ -25,6 +26,7 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref, watch, type PropTy
 import EditorWindow from './EditorWindow.vue'
 import type {
   MomarkDocument,
+  MomarkSaveFormat,
   MomarkSavePayload,
   MomarkUploadHandler,
   MomarkViewMode,
@@ -36,7 +38,8 @@ const props = defineProps({
   theme: { type: String as PropType<'light' | 'dark' | 'auto'>, default: 'auto' },
   title: { type: String, default: '' },
   placeholder: { type: String, default: '从这里开始书写…' },
-  upload: { type: Function as PropType<MomarkUploadHandler>, default: undefined }
+  upload: { type: Function as PropType<MomarkUploadHandler>, default: undefined },
+  saveFormat: { type: String as PropType<MomarkSaveFormat>, default: 'md' }
 })
 
 const emit = defineEmits(['update:modelValue', 'change', 'save'])
@@ -86,13 +89,14 @@ function updateContent(text: string): void {
   if (doc.content !== text) doc.content = text
 }
 
-function save(): void {
-  const payload: MomarkSavePayload = {
+function save(payload: { markdown: string; html?: string }): void {
+  const result: MomarkSavePayload = {
     id: doc.id,
     title: title.value || 'Momark',
-    markdown: doc.content
+    markdown: payload.markdown
   }
-  emit('save', payload)
+  if (payload.html !== undefined) result.html = payload.html
+  emit('save', result)
 }
 
 function syncSystemTheme(): void {

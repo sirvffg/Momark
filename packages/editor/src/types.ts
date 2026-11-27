@@ -35,6 +35,9 @@ export interface MomarkWindowGeometry {
   height: number
 }
 
+/** 保存内容格式：markdown / 渲染后的完整 HTML / 两者都要 */
+export type MomarkSaveFormat = 'md' | 'html' | 'both'
+
 export interface MomarkEditorProps {
   modelValue?: string
   theme?: 'light' | 'dark' | 'auto'
@@ -42,10 +45,14 @@ export interface MomarkEditorProps {
   title?: string
   placeholder?: string
   upload?: MomarkUploadHandler
+  /** 点保存时回传的内容格式，默认只回 markdown */
+  saveFormat?: MomarkSaveFormat
 }
 
 export interface MomarkSavePayload {
   id: string
   title: string
   markdown: string
+  /** saveFormat 为 html / both 时提供，完整可直接保存的 HTML 文档 */
+  html?: string
 }

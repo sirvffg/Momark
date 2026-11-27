@@ -7,6 +7,7 @@ export { defineMomarkElement } from './element'
 export type {
   MomarkDocument,
   MomarkEditorProps,
+  MomarkSaveFormat,
   MomarkSavePayload,
   MomarkUploadHandler,
   MomarkUploadKind,

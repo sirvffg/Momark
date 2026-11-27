@@ -832,7 +832,7 @@
       <span class="momark-statusbar__hint">{{ statusText }}</span>
       <span class="momark-statusbar__spacer"></span>
       <span class="momark-statusbar__hint">⌘S 保存</span>
-      <button class="momark-statusbar__save" type="button" @click="emit('save')">保存</button>
+      <button class="momark-statusbar__save" type="button" @click="handleSave">保存</button>
     </footer>
 
     <div
@@ -950,6 +950,7 @@ import ColorPicker from './ColorPicker.vue'
 import Toc from './Toc.vue'
 import type {
   MomarkDocument,
+  MomarkSaveFormat,
   MomarkUploadHandler,
   MomarkUploadKind,
   MomarkViewMode,
@@ -962,7 +963,8 @@ const props = defineProps({
   state: { type: Object as PropType<MomarkWindowState>, required: true },
   active: { type: Boolean, default: false },
   placeholder: { type: String, default: '从这里开始书写…' },
-  upload: { type: Function as PropType<MomarkUploadHandler>, default: undefined }
+  upload: { type: Function as PropType<MomarkUploadHandler>, default: undefined },
+  saveFormat: { type: String as PropType<MomarkSaveFormat>, default: 'md' }
 })
 
 const emit = defineEmits([
@@ -2122,7 +2124,7 @@ function mountEditor(): void {
             key: 'Mod-s',
             preventDefault: true,
             run: () => {
-              emit('save')
+              void handleSave()
               return true
             }
           },
@@ -3892,6 +3894,25 @@ async function exportHtml(): Promise<void> {
     statusText.value = `已导出 ${title}.html`
   } catch {
     statusText.value = '导出 HTML 失败'
+  }
+}
+
+/* ---------- 保存 ---------- */
+
+/** 按 saveFormat 决定保存回调里带 markdown、HTML 还是两者 */
+async function handleSave(): Promise<void> {
+  const format = props.saveFormat
+  if (format !== 'html' && format !== 'both') {
+    emit('save', { markdown: props.doc.content })
+    return
+  }
+  statusText.value = '正在生成 HTML…'
+  try {
+    const { html } = await buildExportHtml(currentExportTheme())
+    emit('save', { markdown: props.doc.content, html })
+    statusText.value = '已保存'
+  } catch {
+    statusText.value = '保存失败：HTML 生成出错'
   }
 }
 

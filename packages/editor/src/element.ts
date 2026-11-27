@@ -3,7 +3,7 @@ import '@momark/theme/momark.css'
 import '@momark/theme/aemeath.css'
 import { createApp, h, reactive, type App } from 'vue'
 import MomarkEditor from './MomarkEditor.vue'
-import type { MomarkSavePayload, MomarkUploadHandler } from './types'
+import type { MomarkSaveFormat, MomarkSavePayload, MomarkUploadHandler } from './types'
 
 const STYLE = 'display:block;width:100%;height:100%;min-height:620px;'
 
@@ -16,7 +16,7 @@ export function defineMomarkElement(tagName = 'momark-editor'): void {
 
   class MomarkEditorElement extends HTMLElement {
     static get observedAttributes(): string[] {
-      return ['value', 'theme', 'title']
+      return ['value', 'theme', 'title', 'save-format']
     }
 
     private app: App | null = null
@@ -24,12 +24,23 @@ export function defineMomarkElement(tagName = 'momark-editor'): void {
       value: string
       theme: 'light' | 'dark' | 'auto'
       title: string
+      saveFormat: MomarkSaveFormat
       upload?: MomarkUploadHandler
     }>({
       value: '',
       theme: 'auto',
-      title: ''
+      title: '',
+      saveFormat: 'md'
     })
+
+    /** 保存内容格式：el.saveFormat = 'md' | 'html' | 'both' */
+    set saveFormat(value: MomarkSaveFormat) {
+      this.state.saveFormat = value
+    }
+
+    get saveFormat(): MomarkSaveFormat {
+      return this.state.saveFormat
+    }
 
     /** 供宿主脚本注入上传实现：el.uploadFile = (file, kind) => Promise<url> */
     set uploadFile(handler: MomarkUploadHandler | undefined) {
@@ -44,6 +55,8 @@ export function defineMomarkElement(tagName = 'momark-editor'): void {
       this.state.value = this.getAttribute('value') ?? ''
       this.state.theme = (this.getAttribute('theme') as 'light' | 'dark' | 'auto') || 'auto'
       this.state.title = this.getAttribute('title') ?? ''
+      this.state.saveFormat =
+        (this.getAttribute('save-format') as MomarkSaveFormat | null) || 'md'
 
       const mountPoint = document.createElement('div')
       mountPoint.setAttribute('style', STYLE)
@@ -56,6 +69,7 @@ export function defineMomarkElement(tagName = 'momark-editor'): void {
             modelValue: element.state.value,
             theme: element.state.theme,
             title: element.state.title,
+            saveFormat: element.state.saveFormat,
             upload: element.state.upload,
             'onUpdate:modelValue': (markdown: string) => {
               element.state.value = markdown
@@ -91,6 +105,9 @@ export function defineMomarkElement(tagName = 'momark-editor'): void {
       }
       if (name === 'title') {
         this.state.title = value ?? ''
+      }
+      if (name === 'save-format') {
+        this.state.saveFormat = (value as MomarkSaveFormat | null) || 'md'
       }
     }
 
