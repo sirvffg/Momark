@@ -1243,8 +1243,48 @@
   padding-left: 19.2px;
   padding-right: 0;
 }
-.cm-editor .cm-line.momark-wys-quote-first { border-top-right-radius: 9px; }
-.cm-editor .cm-line.momark-wys-quote-last { border-bottom-right-radius: 9px; }
+.cm-editor .cm-line.momark-wys-quote-first { padding-top: 14.4px; border-top-right-radius: 9px; }
+.cm-editor .cm-line.momark-wys-quote-last { padding-bottom: 14.4px; border-bottom-right-radius: 9px; }
+
+/* 嵌套引用：预览里每层各有一条 3px 左条 + 19.2px 内边距，底色逐层叠加；
+   行装饰无法嵌套，这里用额外内边距 + 渐变绘制的内层左条还原层级 */
+.cm-editor .cm-line.momark-wys-quote-2 {
+  padding-left: 44.4px;
+  background-color: transparent;
+  background-image:
+    linear-gradient(to right, var(--momark-primary) 0 3px, transparent 3px),
+    linear-gradient(
+      to right,
+      color-mix(in oklch, var(--momark-primary) 7%, transparent) 0 22.2px,
+      color-mix(in oklch, var(--momark-primary) 14%, transparent) 22.2px
+    );
+  background-position: 22.2px 0, 0 0;
+  background-size: 3px 100%, 100% 100%;
+  background-repeat: no-repeat, no-repeat;
+}
+.cm-editor .cm-line.momark-wys-quote-3 {
+  padding-left: 66.6px;
+  background-color: transparent;
+  background-image:
+    linear-gradient(to right, var(--momark-primary) 0 3px, transparent 3px),
+    linear-gradient(to right, var(--momark-primary) 0 3px, transparent 3px),
+    linear-gradient(
+      to right,
+      color-mix(in oklch, var(--momark-primary) 7%, transparent) 0 22.2px,
+      color-mix(in oklch, var(--momark-primary) 10%, transparent) 22.2px 44.4px,
+      color-mix(in oklch, var(--momark-primary) 14%, transparent) 44.4px
+    );
+  background-position: 22.2px 0, 44.4px 0, 0 0;
+  background-size: 3px 100%, 3px 100%, 100% 100%;
+  background-repeat: no-repeat, no-repeat, no-repeat;
+}
+
+/* 引用上下外边距改由相邻行内边距承接（padding 参与 CodeMirror 量高）：
+   块级 spacer 与引用行装饰同位置时行装饰会被丢掉，白底也会截断引用的连续底色 */
+.cm-editor .cm-line.momark-wys-quote-gap-before { padding-bottom: 22.4px; }
+.cm-editor .cm-line.momark-wys-quote-gap-after { padding-top: 22.4px; }
+.cm-editor .cm-line.momark-wys-callout-gap-before { padding-bottom: 24px; }
+.cm-editor .cm-line.momark-wys-callout-gap-after { padding-top: 24px; }
 
 /* 提示块：> [!NOTE|TIP|IMPORTANT|WARNING|CAUTION]，取值同 aemeath .callout（1px 描边 + 4px 类型色左条 + 6% 底） */
 .cm-editor .cm-line.momark-wys-callout {

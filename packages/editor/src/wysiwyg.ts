@@ -473,6 +473,9 @@ function buildDecorations(state: EditorState): DecorationSet {
   const prevBlank = (lineNo: number): boolean => lineNo > 1 && /^\s*$/.test(doc.line(lineNo - 1).text)
   const nextBlank = (lineNo: number): boolean =>
     lineNo < doc.lines && /^\s*$/.test(doc.line(lineNo + 1).text)
+  // 纯引用空行（只有 > 标记没有内容）：预览里不会产生行盒，这里也不再叠加块间距
+  const quoteOnlyBlank = (lineNo: number): boolean =>
+    /^\s*(?:>[ \t]?)+[ \t]*$/.test(doc.line(lineNo).text)
 
   // 手风琴（+++ 标题 … +++）：整段原样显示源码，不做任何装饰（开合规则同 core accordionPlugin）
   const rawLines = new Set<number>()
@@ -601,6 +604,16 @@ function buildDecorations(state: EditorState): DecorationSet {
     )
   }
 
+  // 引用行层级：外层 / 内层 Blockquote 会为同一行重复下发行装饰，
+  // 统一收集后在遍历结束后每行只放一次，嵌套层级按行首 `>` 的个数还原
+  interface QuoteLine {
+    depth: number
+    first: boolean
+    last: boolean
+  }
+  const quoteLines = new Map<number, QuoteLine>()
+  const calloutLines = new Set<number>()
+
   tree.iterate({
     from: 0,
     to,
@@ -707,20 +720,31 @@ function buildDecorations(state: EditorState): DecorationSet {
           alertMatch && ['NOTE', 'TIP', 'IMPORTANT', 'WARNING', 'CAUTION'].includes(alertMatch[1])
             ? alertMatch[1].toLowerCase()
             : ''
-        const blockClass = alertType ? `momark-wys-callout momark-wys-callout-${alertType}` : 'momark-wys-quote'
-        for (let i = firstL.number; i <= lastL.number; i++) {
-          const line = doc.line(i)
-          const suffix =
-            i === firstL.number
-              ? alertType
+        if (alertType) {
+          const blockClass = `momark-wys-callout momark-wys-callout-${alertType}`
+          for (let i = firstL.number; i <= lastL.number; i++) {
+            const line = doc.line(i)
+            const suffix =
+              i === firstL.number
                 ? ' momark-wys-callout-first'
-                : ' momark-wys-quote-first'
-              : i === lastL.number
-                ? alertType
+                : i === lastL.number
                   ? ' momark-wys-callout-last'
-                  : ' momark-wys-quote-last'
-                : ''
-          ranges.push(Decoration.line({ class: `${blockClass}${suffix}` }).range(line.from))
+                  : ''
+            ranges.push(Decoration.line({ class: `${blockClass}${suffix}` }).range(line.from))
+            calloutLines.add(i)
+          }
+        } else {
+          // 普通引用：记录每行的引用层级，遍历结束后统一上色（避免同一行重复加装饰）
+          for (let i = firstL.number; i <= lastL.number; i++) {
+            const line = doc.line(i)
+            const markers = /^\s*((?:>[ \t]?)+)/.exec(line.text)?.[1].match(/>/g)?.length ?? 0
+            const prev = quoteLines.get(i)
+            quoteLines.set(i, {
+              depth: Math.max(prev?.depth ?? 0, markers || 1),
+              first: (prev?.first ?? false) || i === firstL.number,
+              last: (prev?.last ?? false) || i === lastL.number
+            })
+          }
         }
         // 把 [!TYPE] 拆开处理：方括号和叹号直接隐藏，中间的类型名保留并套成小标签。
         // 不用 widget——replace widget 在选区变化后会被 CodeMirror 丢掉且不重建（标签会凭空消失）
@@ -737,17 +761,23 @@ function buildDecorations(state: EditorState): DecorationSet {
             }).range(wordFrom, wordTo)
           )
         }
-        // 外边距走行间占位（callout 1.5em / 引用 1.4em）；紧邻空行时不再叠加
-        const margin = alertType ? 24 : 22.4
-        if (firstL.number > 1 && !prevBlank(firstL.number)) {
+        // 外边距改由相邻行的内边距承接：块级 spacer 与引用行装饰同位置时，
+        // CodeMirror 会把行装饰丢掉（引用行失去左条/底色），并且 spacer 是白底，
+        // 会把外层引用的连续底色截断
+        const gapBefore = alertType ? 'momark-wys-callout-gap-before' : 'momark-wys-quote-gap-before'
+        const gapAfter = alertType ? 'momark-wys-callout-gap-after' : 'momark-wys-quote-gap-after'
+        if (firstL.number > 1 && !prevBlank(firstL.number) && !quoteOnlyBlank(firstL.number - 1)) {
           ranges.push(
-            Decoration.replace({ widget: new SpacerWidget(margin), block: true }).range(firstL.from)
+            Decoration.line({ class: gapBefore }).range(doc.line(firstL.number - 1).from)
           )
         }
-        if (lastL.number < doc.lines && !nextBlank(lastL.number)) {
-          const next = doc.line(lastL.number + 1)
+        if (
+          lastL.number < doc.lines &&
+          !nextBlank(lastL.number) &&
+          !quoteOnlyBlank(lastL.number + 1)
+        ) {
           ranges.push(
-            Decoration.replace({ widget: new SpacerWidget(margin), block: true }).range(next.from)
+            Decoration.line({ class: gapAfter }).range(doc.line(lastL.number + 1).from)
           )
         }
         return
@@ -863,6 +893,17 @@ function buildDecorations(state: EditorState): DecorationSet {
             ranges.push(
               Decoration.replace({ widget: new ImageWidget(m[2], m[1]) }).range(node.from, node.to)
             )
+            // 图片后的属性规格（如 drawio 缩略图的 {data-type=drawio data-xml=…}）：
+            // 预览由 markdown-it-attrs 消费掉不显示，所见里同样隐藏；光标停在规格内时回显源码
+            const lineEnd = doc.lineAt(node.to).to
+            const spec = /^\{([^{}\n]+)\}/.exec(doc.sliceString(node.to, lineEnd))
+            if (spec && /(^|\s)[\w:-]+=/.test(spec[1])) {
+              const specFrom = node.to
+              const specTo = node.to + spec[0].length
+              if (!selOverlaps(state, specFrom, specTo)) {
+                ranges.push(Decoration.replace({}).range(specFrom, specTo))
+              }
+            }
           }
         }
         return false
@@ -943,6 +984,18 @@ function buildDecorations(state: EditorState): DecorationSet {
       }
     }
   })
+
+  // 引用行：每行只加一个行装饰；第二层及以上按预览的嵌套结构追加内边距与额外的左条
+  for (const [lineNo, info] of quoteLines) {
+    if (calloutLines.has(lineNo)) continue
+    const line = doc.line(lineNo)
+    const depth = Math.min(info.depth, 3)
+    const classes = ['momark-wys-quote']
+    if (depth > 1) classes.push(`momark-wys-quote-${depth}`)
+    if (info.first) classes.push('momark-wys-quote-first')
+    if (info.last) classes.push('momark-wys-quote-last')
+    ranges.push(Decoration.line({ class: classes.join(' ') }).range(line.from))
+  }
 
   // 脚注定义行：原位渲染，字号与柔和色对齐预览文末的 .footnotes；
   // [^label]: 保留源码（可以改标签），只做弱化标记

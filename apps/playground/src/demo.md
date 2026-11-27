@@ -361,29 +361,6 @@ export function greet(user: User): string {
 <mxfile><diagram name="Page-1" id="wys-test"><mxGraphModel dx="642" dy="380" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0"><root><mxCell id="0"/><mxCell id="1" parent="0"/><mxCell id="2" value="所见" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1"><mxGeometry x="120" y="80" width="120" height="50" as="geometry"/></mxCell><mxCell id="3" value="预览" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1"><mxGeometry x="360" y="80" width="120" height="50" as="geometry"/></mxCell><mxCell id="4" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" edge="1" parent="1" source="2" target="3"><mxGeometry relative="1" as="geometry"/></mxCell></root></mxGraphModel></diagram></mxfile>
 ```
 
-临时 drawio 图片模式：
-
-![在预览区点击图片重新编辑draw.io](data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==){data-type=drawio data-xml=%3Cmxfile%3E%3Cdiagram%20name%3D%22P%22%3E%3C%2Fdiagram%3E%3C%2Fmxfile%3E}
-
-````
-![在预览区点击图片重新编辑draw.io](data:image/png;base64,...){data-type=drawio data-xml=%3Cmxfile...%3E}
-````
-
-````
-```drawio
-<mxfile>
-  <diagram name="Page-1" id="momark-demo">
-    <mxGraphModel>
-      <root>
-        <mxCell id="0" />
-        <mxCell id="1" parent="0" />
-      </root>
-    </mxGraphModel>
-  </diagram>
-</mxfile>
-```
-````
-
 **插入表情**：面板内置 30 个常用表情，点击即把字符插入光标处。
 
 😀 😄 😁 😂 🤣 😊 😍 😎 🤔 😅 😭 😴 👍 👏 🙏 💪 🎉 🔥 ✨ 💡 ✅ ❌ ⭐ 🚀 ❤️ 📌 📝 📚 ☕ 🌈
