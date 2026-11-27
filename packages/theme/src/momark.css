@@ -1334,6 +1334,24 @@
   text-decoration-thickness: 1px;
   text-underline-offset: 4px;
 }
+/* 脚注引用：与预览 <sup class="footnote-ref"><a>[n]</a></sup> 一致 */
+.cm-editor .momark-wys-fnref {
+  vertical-align: super;
+  font-size: .74em;
+  color: var(--momark-primary);
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-style: dashed;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+/* 脚注定义行：原位渲染，字号/柔和色对齐预览文末的 .footnotes */
+.cm-editor .cm-line.momark-wys-fn-def {
+  font-size: .88em;
+  color: var(--momark-text-dim);
+}
+.cm-editor .momark-wys-fn-label { color: var(--momark-text-faint); }
 
 /* 块级组件（对齐 aemeath 列表/勾选框/图片/表格/公式） */
 .cm-editor .momark-wys-bullet,

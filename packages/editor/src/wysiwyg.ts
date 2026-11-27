@@ -203,6 +203,38 @@ class MathWidget extends WidgetType {
   }
 }
 
+/** 脚注引用：预览里是 <sup class="footnote-ref"><a>[n]</a></sup>，这里渲染同样的上标 */
+class FootnoteRefWidget extends WidgetType {
+  constructor(
+    /** 显示编号（与预览的脚注编号一致，不是源码里的标签） */
+    readonly num: number,
+    /** 源码起点：点一下回显 [^label] 便于修改 */
+    readonly from: number
+  ) {
+    super()
+  }
+  eq(other: FootnoteRefWidget) {
+    return other.num === this.num && other.from === this.from
+  }
+  toDOM(view?: EditorView) {
+    const sup = document.createElement('span')
+    sup.className = 'momark-wys-fnref'
+    sup.textContent = `[${this.num}]`
+    if (view && this.from >= 0) {
+      sup.addEventListener(
+        'mousedown',
+        (event) => {
+          event.preventDefault()
+          view.focus()
+          view.dispatch({ selection: { anchor: this.from } })
+        },
+        true
+      )
+    }
+    return sup
+  }
+}
+
 interface TableData {
   header: string[]
   rows: string[][]
@@ -544,6 +576,104 @@ function buildDecorations(state: EditorState): DecorationSet {
     i = j
   }
 
+  // 脚注：预览由 markdown-it-footnote 把定义搬到文末并统一编号，所见模式只能原位显示。
+  // 注意 [^1] 里的 ^ 会被上标语法吃掉（同一行多个引用时 lezer 甚至把它们并进一个 Link），
+  // 因此引用不能跟着语法树走，改为按文本扫描、再用语法树排除代码区。
+  const fnDefLabels = new Set<string>()
+  const fnDefLines = new Set<number>()
+  const fnSkipRanges: CodeRange[] = []
+  const fnTableRanges: CodeRange[] = []
+  tree.iterate({
+    from: 0,
+    to,
+    enter(node) {
+      if (fmBoundary && node.to <= fmBoundary) return false
+      if (rawLines.has(doc.lineAt(node.from).number)) return false
+      if (timelineLines.has(doc.lineAt(node.from).number)) return false
+      if (node.name === 'FencedCode') {
+        fnSkipRanges.push({ from: node.from, to: node.to })
+        return false
+      }
+      if (node.name === 'Table') {
+        fnTableRanges.push({ from: node.from, to: node.to })
+        return false
+      }
+      if (node.name === 'LinkReference') {
+        const m = /^\[\^([^\]\s]+)\]/.exec(doc.sliceString(node.from, node.to))
+        if (m) {
+          fnDefLabels.add(m[1])
+          fnDefLines.add(doc.lineAt(node.from).number)
+        }
+        return false
+      }
+      if (node.name === 'Link') {
+        const m = /^\[\^([^\]\s]+)\]$/.exec(doc.sliceString(node.from, node.to))
+        if (!m) return
+        // 行首且后面紧跟冒号的是定义（内容带空格时 lezer 不会解析成 LinkReference）
+        if (doc.lineAt(node.from).from === node.from && doc.sliceString(node.to, node.to + 1) === ':') {
+          fnDefLabels.add(m[1])
+          fnDefLines.add(doc.lineAt(node.from).number)
+        }
+      }
+    }
+  })
+
+  interface FnRef {
+    from: number
+    to: number
+    label: string
+  }
+  const fnRefs: FnRef[] = []
+  const inFnSkip = (pos: number): boolean =>
+    fnSkipRanges.some((r) => pos >= r.from && pos <= r.to) ||
+    fnTableRanges.some((r) => pos >= r.from && pos <= r.to)
+  for (let i = 1; i <= doc.lines; i++) {
+    if (rawLines.has(i) || timelineLines.has(i)) continue
+    const line = doc.line(i)
+    if (fmBoundary && line.from < fmBoundary) continue
+    if (inFnSkip(line.from)) continue
+    // 行首的 [^label]: 是定义，不算引用
+    const def = /^ {0,3}\[\^[^\]\s]+\]:/.exec(line.text)
+    const re = /\[\^([^\]\s]+)\]/g
+    let m: RegExpExecArray | null
+    while ((m = re.exec(line.text))) {
+      if (def && m.index === def[0].indexOf('[')) continue
+      const from = line.from + m.index
+      const to = from + m[0].length
+      if (from > 0 && doc.sliceString(from - 1, from) === '\\') continue
+      const inner = tree.resolveInner(from)
+      if (inner.name === 'InlineCode' || inner.name === 'CodeBlock') continue
+      fnRefs.push({ from, to, label: m[1] })
+    }
+  }
+
+  /** 标签 → 预览里显示的编号（未被引用的定义不占号） */
+  const fnRefLabels: string[] = []
+  for (const ref of fnRefs) {
+    if (!fnRefLabels.includes(ref.label)) fnRefLabels.push(ref.label)
+  }
+  const fnNumber = new Map<string, number>()
+  const usedFnLabels = fnRefLabels.filter((label) => fnDefLabels.has(label))
+  if (usedFnLabels.length > 1 && usedFnLabels.every((label) => /^\d+$/.test(label))) {
+    ;[...usedFnLabels]
+      .sort((a, b) => Number(a) - Number(b))
+      .forEach((label, i) => fnNumber.set(label, i + 1))
+  } else {
+    usedFnLabels.forEach((label, i) => fnNumber.set(label, i + 1))
+  }
+  const fnRefTouching = (from: number, to: number): boolean =>
+    fnRefs.some((r) => r.from < to && r.to > from)
+  // 有定义的引用渲染成上标 [n]，与预览一致；光标停在引用内时保留源码可编辑
+  for (const ref of fnRefs) {
+    const num = fnNumber.get(ref.label)
+    if (num == null || selOverlaps(state, ref.from, ref.to)) continue
+    ranges.push(
+      Decoration.replace({
+        widget: new FootnoteRefWidget(num, ref.from)
+      }).range(ref.from, ref.to)
+    )
+  }
+
   tree.iterate({
     from: 0,
     to,
@@ -757,6 +887,19 @@ function buildDecorations(state: EditorState): DecorationSet {
         return
       }
       if (name === 'Link') {
+        // [TOC] 是目录占位标记（预览会展开成目录），所见里保持 [TOC] 源码原样
+        if (/^\[toc\]$/i.test(doc.sliceString(node.from, node.to))) return false
+        // 脚注引用所在范围：同一行的多个 [^x] 会被上标语法并进一个 Link，
+        // 整段保持源码，由 FootnoteRefWidget 逐段接管
+        if (fnRefTouching(node.from, node.to)) return false
+        // 定义行的标签（[^label]: …）不是引用，保持源码原样供编辑
+        if (
+          /^\[\^[^\]\s]+\]$/.test(doc.sliceString(node.from, node.to)) &&
+          doc.lineAt(node.from).from === node.from &&
+          doc.sliceString(node.to, node.to + 1) === ':'
+        ) {
+          return false
+        }
         // 光标在链接内：回显源码方便改 URL
         if (!selOverlaps(state, node.from, node.to)) {
           ranges.push(Decoration.mark({ class: 'momark-wys-link' }).range(node.from, node.to))
@@ -845,10 +988,14 @@ function buildDecorations(state: EditorState): DecorationSet {
         return false
       }
       if (/^(Emphasis|Strikethrough|Link|Image)Mark$/.test(name)) {
+        // LinkReference 里的「:」是脚注定义的分隔符，不是链接记号，必须保留
+        if (node.node.parent?.name === 'LinkReference') return
         hideMark(node, doc, ranges, false)
         return
       }
       if (name === 'Superscript' || name === 'Subscript') {
+        // 脚注引用里的 ^ 被当成了上标记号，别给它套上标样式
+        if (fnRefTouching(node.from, node.to)) return false
         ranges.push(Decoration.mark({ class: name === 'Superscript' ? 'momark-wys-sup' : 'momark-wys-sub' }).range(node.from, node.to))
         return
       }
@@ -858,6 +1005,23 @@ function buildDecorations(state: EditorState): DecorationSet {
       }
     }
   })
+
+  // 脚注定义行：原位渲染，字号与柔和色对齐预览文末的 .footnotes；
+  // [^label]: 保留源码（可以改标签），只做弱化标记
+  for (const lineNo of fnDefLines) {
+    const line = doc.line(lineNo)
+    ranges.push(Decoration.line({ class: 'momark-wys-fn-def' }).range(line.from))
+    const m = /^ {0,3}(\[\^[^\]\s]+\]):/.exec(line.text)
+    if (m) {
+      const labelFrom = line.from + m[0].indexOf('[')
+      ranges.push(
+        Decoration.mark({ class: 'momark-wys-fn-label' }).range(
+          labelFrom,
+          labelFrom + m[1].length
+        )
+      )
+    }
+  }
 
   const inCode = (pos: number): boolean => codeRanges.some((r) => pos >= r.from && pos < r.to)
 

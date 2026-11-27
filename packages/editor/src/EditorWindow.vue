@@ -1832,7 +1832,16 @@ function canvasRect(): DOMRect | null {
 /** 块的比对签名：只看标签和文本，data-line 这类行号属性变化不算内容变化 */
 function previewNodeKey(node: Node): string {
   const tag = node.nodeType === Node.ELEMENT_NODE ? (node as Element).tagName : `#${node.nodeType}`
-  return `${tag}\u0000${node.textContent ?? ''}`
+  let key = `${tag}\u0000${node.textContent ?? ''}`
+  // 任务清单的勾选状态不在 textContent 里：不带上它，patchPreviewDom 会以为块没变，
+  // 只同步顶层属性，内层复选框就永远停在旧状态（所见里打勾后预览不更新）
+  if (node.nodeType === Node.ELEMENT_NODE) {
+    const boxes = (node as Element).querySelectorAll('input[type="checkbox"]')
+    if (boxes.length) {
+      key += '\u0000' + Array.from(boxes, (box) => ((box as HTMLInputElement).checked ? '1' : '0')).join('')
+    }
+  }
+  return key
 }
 
 /** 求新旧块序列的公共子序列，用来定位哪些块可以原样保留 */
