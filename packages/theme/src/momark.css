@@ -1397,35 +1397,10 @@
 .cm-editor .momark-wys-math { font-size: 1.02em; }
 .cm-editor .momark-wys-math--block { display: block; margin: 27.2px 0; padding: .2em 0; text-align: center; overflow-x: auto; overflow-y: hidden; contain: inline-size; }
 .cm-editor .momark-wys-math .katex-display { margin: 0; }
-.cm-editor .momark-wys-table-wrap { margin: 25.6px 0; max-width: 100%; overflow-x: auto; contain: inline-size; }
-/* 以 widget 顶层节点出现的块级公式 / 表格：外边距由行外 spacer 承接。
+/* 以 widget 顶层节点出现的块级公式：外边距由行外 spacer 承接。
    块级 widget 自身的 margin 不计入 CodeMirror 的量高，会让后续行的高度映射整体偏小，
    导致点击位置与激活行串行（点标题却激活下一块） */
-.cm-editor .cm-content > .momark-wys-math--block,
-.cm-editor .cm-content > .momark-wys-table-wrap { margin-block: 0; }
-.cm-editor .momark-wys-table {
-  display: block;
-  border-collapse: collapse;
-  border: 1px solid var(--momark-line);
-  border-radius: 9px;
-  font-size: 15px;
-  width: max-content;
-  max-width: 100%;
-  overflow-x: auto;
-}
-.cm-editor .momark-wys-table th,
-.cm-editor .momark-wys-table td {
-  padding: 9.9px 16px;
-  border-bottom: 1px solid var(--momark-line);
-  white-space: nowrap;
-}
-.cm-editor .momark-wys-table thead th {
-  background: color-mix(in oklch, var(--momark-primary) 9%, transparent);
-  font-weight: 650;
-  text-align: left;
-}
-.cm-editor .momark-wys-table tbody tr:nth-child(even) { background: color-mix(in oklch, var(--momark-text) 3%, transparent); }
-.cm-editor .momark-wys-table tbody tr:last-child td { border-bottom: 0; }
+.cm-editor .cm-content > .momark-wys-math--block { margin-block: 0; }
 
 
 /* 分屏时收紧分隔条两侧的留白，正文更贴近中间分隔条 */
