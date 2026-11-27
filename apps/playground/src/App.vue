@@ -196,7 +196,7 @@ const iframeProtocol = `// 宿主 → iframe
 { type: 'momark:ready' }
 { type: 'momark:change', payload: { markdown } }
 { type: 'momark:save',   payload: { id, title, markdown } }
-{ type: 'momark:upload-request', requestId, payload: { file } }`
+{ type: 'momark:upload-request', requestId, payload: { file, kind } }`
 
 let toastTimer: ReturnType<typeof setTimeout> | undefined
 let stopReading: (() => void) | null = null
@@ -240,9 +240,10 @@ ${'</' + 'script>'}
 const editor = document.getElementById('editor')
 editor.setAttribute('value', markdown)
 
-editor.uploadFile = async (file) => {
+editor.uploadFile = async (file, kind) => {
   const form = new FormData()
   form.append('file', file)
+  form.append('kind', kind)
   const res = await fetch('/api/upload', { method: 'POST', body: form })
   return (await res.json()).url
 }

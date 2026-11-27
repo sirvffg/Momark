@@ -19,14 +19,18 @@ function post(type: string, payload?: unknown, requestId?: string): void {
   window.parent.postMessage({ type, payload, requestId }, '*')
 }
 
-const upload: MomarkUploadHandler = (file) =>
+const upload: MomarkUploadHandler = (file, kind) =>
   new Promise<string>((resolve, reject) => {
     const requestId = `up-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`
     const timer = window.setTimeout(() => {
       if (pendingUploads.delete(requestId)) reject(new Error('upload timeout'))
     }, uploadTimeout)
     pendingUploads.set(requestId, { resolve, reject, timer })
-    post('momark:upload-request', { file, name: file.name, size: file.size, type: file.type }, requestId)
+    post(
+      'momark:upload-request',
+      { file, kind, name: file.name, size: file.size, type: file.type },
+      requestId
+    )
   })
 
 function applyValue(value: string): void {

@@ -6,8 +6,14 @@ export interface MomarkDocument {
 
 export type MomarkViewMode = 'edit' | 'wysiwyg' | 'split' | 'preview'
 
-/** 图片上传适配器：返回可写入 Markdown 的 URL（http / data URL） */
-export type MomarkUploadHandler = (file: File) => Promise<string> | string
+/** 上传文件类型：对应插入菜单里用户选择的类别 */
+export type MomarkUploadKind = 'image' | 'audio' | 'video' | 'pdf' | 'word' | 'file'
+
+/** 文件上传适配器：返回可写入 Markdown 的 URL（http / data URL），kind 为用户选择的文件类型 */
+export type MomarkUploadHandler = (
+  file: File,
+  kind: MomarkUploadKind
+) => Promise<string> | string
 
 export interface MomarkWindowState {
   x: number

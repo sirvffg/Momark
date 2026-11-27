@@ -73,7 +73,7 @@ function save(payload: { markdown: string }) {
 </template>
 ```
 
-`upload` 属性可注入图片上传实现：`(file: File) => Promise<string>`。
+`upload` 属性可注入文件上传实现：`(file: File, kind: MomarkUploadKind) => Promise<string>`。`kind` 是用户在插入菜单里选择的文件类型，取值 `image` / `audio` / `video` / `pdf` / `word` / `file`。
 
 ### 2. Web Component（PHP / Java / 静态页）
 
@@ -89,9 +89,10 @@ function save(payload: { markdown: string }) {
   const editor = document.getElementById('editor')
   editor.setAttribute('value', markdown)
 
-  editor.uploadFile = async (file) => {
+  editor.uploadFile = async (file, kind) => {
     const form = new FormData()
     form.append('file', file)
+    form.append('kind', kind)
     const res = await fetch('/api/upload', { method: 'POST', body: form })
     return (await res.json()).url
   }

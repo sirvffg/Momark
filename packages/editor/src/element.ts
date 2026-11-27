@@ -31,7 +31,7 @@ export function defineMomarkElement(tagName = 'momark-editor'): void {
       title: ''
     })
 
-    /** 供宿主脚本注入上传实现：el.uploadFile = file => Promise<url> */
+    /** 供宿主脚本注入上传实现：el.uploadFile = (file, kind) => Promise<url> */
     set uploadFile(handler: MomarkUploadHandler | undefined) {
       this.state.upload = handler
     }

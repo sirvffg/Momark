@@ -9,6 +9,7 @@ export type {
   MomarkEditorProps,
   MomarkSavePayload,
   MomarkUploadHandler,
+  MomarkUploadKind,
   MomarkViewMode,
   MomarkWindowGeometry,
   MomarkWindowState

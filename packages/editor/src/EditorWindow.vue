@@ -918,6 +918,7 @@ import Toc from './Toc.vue'
 import type {
   MomarkDocument,
   MomarkUploadHandler,
+  MomarkUploadKind,
   MomarkViewMode,
   MomarkWindowGeometry,
   MomarkWindowState
@@ -1001,7 +1002,7 @@ type InsertId =
   | 'file'
   | 'footnote'
 
-type FileKind = 'image' | 'audio' | 'video' | 'pdf' | 'word' | 'file'
+type FileKind = MomarkUploadKind
 
 const FILE_ACCEPT: Record<FileKind, string> = {
   image: 'image/*',
@@ -3666,7 +3667,7 @@ async function handleAttachments(
   for (const file of files) {
     statusText.value = `正在插入 ${file.name}…`
     try {
-      const url = await uploadFile(file)
+      const url = await uploadFile(file, kind)
       if (kind === 'audio') insertAtCursor(`\n<audio controls src="${url}"></audio>\n`)
       else if (kind === 'video') insertAtCursor(`\n<video controls src="${url}"></video>\n`)
       else insertAtCursor(`\n[${file.name}](${url})\n`)
@@ -3679,7 +3680,7 @@ async function handleAttachments(
   fileAccept.value = FILE_ACCEPT.image
 }
 
-/* ---------- 图片上传 ---------- */
+/* ---------- 文件上传 ---------- */
 
 function insertAtCursor(text: string): void {
   if (!view) return
@@ -3688,9 +3689,9 @@ function insertAtCursor(text: string): void {
   view.focus()
 }
 
-async function uploadFile(file: File): Promise<string> {
+async function uploadFile(file: File, kind: FileKind): Promise<string> {
   // 接入方传了 upload 就走真实上传；否则只插占位路径，由接入方决定怎么把文件放到对应位置
-  if (props.upload) return await props.upload(file)
+  if (props.upload) return await props.upload(file, kind)
   return `uploads/${encodeURIComponent(file.name)}`
 }
 
@@ -3700,7 +3701,7 @@ async function handleFiles(files: File[]): Promise<void> {
   for (const file of images) {
     statusText.value = `正在插入 ${file.name}…`
     try {
-      const url = await uploadFile(file)
+      const url = await uploadFile(file, 'image')
       const alt = file.name.replace(/\.[^.]+$/, '') || 'image'
       insertAtCursor(`\n![${alt}](${url})\n`)
       statusText.value = '图片已插入'
