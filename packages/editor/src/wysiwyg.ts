@@ -1,4 +1,4 @@
-/**
+﻿﻿/**
  * 所见即所得（所见模式）：基于 CodeMirror 装饰层把 Markdown 直接渲染成成品排版。
  * 输入方式不变（仍旧敲 Markdown 源码），语法一旦成立立即呈现渲染效果——
  * 观感与输入节奏对齐 Arya（Vditor WYSIWYG），但不引入 Vditor（momark 有自定义语法）。
@@ -138,20 +138,40 @@ class TaskWidget extends WidgetType {
 class ImageWidget extends WidgetType {
   constructor(
     readonly src: string,
-    readonly alt: string
+    readonly alt: string,
+    readonly standalone = false,
+    /** 源码起点：点一下把光标放进来，装饰随之拆除、回显图片源码 */
+    readonly from = -1
   ) {
     super()
   }
   eq(other: ImageWidget) {
-    return other.src === this.src && other.alt === this.alt
+    return (
+      other.src === this.src &&
+      other.alt === this.alt &&
+      other.standalone === this.standalone &&
+      other.from === this.from
+    )
   }
-  toDOM() {
+  toDOM(view?: EditorView) {
     const img = document.createElement('img')
-    img.className = 'momark-wys-img'
+    img.className = this.standalone ? 'momark-wys-img momark-wys-img--standalone' : 'momark-wys-img'
     img.src = this.src
     img.alt = this.alt
     img.title = this.alt
     img.draggable = false
+    // widget 内容默认会被 CodeMirror 忽略，必须自己接管按下事件，否则点图片没反应
+    if (view && this.from >= 0) {
+      img.addEventListener(
+        'mousedown',
+        (event) => {
+          event.preventDefault()
+          view.focus()
+          view.dispatch({ selection: { anchor: this.from } })
+        },
+        true
+      )
+    }
     return img
   }
 }
@@ -489,20 +509,42 @@ function buildDecorations(state: EditorState): DecorationSet {
     }
   }
 
-  // 时间线（:::timeline 标题 … :::）：整段交给 core 渲染，编辑器里不再显示裸指令
-  const timelineLines = new Set<number>()
-  const timelineBlocks: { from: number; to: number; source: string }[] = []
+  // ::: 容器块（提示块 note/tip/warning/danger、对齐容器 left/center/right、
+  // 代码组 code-group、时间线 timeline）：整段交给 core 渲染，编辑器里不再显示裸指令。
+  // 嵌套的 ::: 逐层计数，找最外层闭合的单独 ::: 行。
+  const CONTAINER_NAMES = 'note|tip|warning|danger|left|center|right|code-group|timeline'
+  const containerOpen = new RegExp(`^\\s*:::\\s*(${CONTAINER_NAMES})\\b`)
+  const containerLines = new Set<number>()
+  const containerBlocks: { from: number; to: number; source: string; spacing: number }[] = []
+  /** 预览里各容器块的外边距（em × 16）：提示块 1.5em、代码组 1.6em、时间线 1.4em、对齐容器无边距 */
+  const containerSpacing = (name: string): number => {
+    if (name === 'timeline') return 22.4
+    if (name === 'code-group') return 25.6
+    if (name === 'left' || name === 'center' || name === 'right') return 0
+    return 24
+  }
   for (let i = 1; i <= doc.lines; i++) {
-    if (!/^\s*:::\s*timeline\b/.test(doc.line(i).text)) continue
+    const open = containerOpen.exec(doc.line(i).text)
+    if (!open) continue
+    let depth = 1
     let j = i + 1
-    while (j <= doc.lines && !/^\s*:::\s*$/.test(doc.line(j).text)) j++
+    for (; j <= doc.lines; j++) {
+      const text = doc.line(j).text
+      if (containerOpen.test(text)) depth++
+      else if (/^\s*:::\s*$/.test(text) && --depth === 0) break
+    }
     if (j > doc.lines) continue
     const from = doc.line(i).from
     const to = doc.line(j).to
-    timelineBlocks.push({ from, to, source: doc.sliceString(from, to) })
+    containerBlocks.push({
+      from,
+      to,
+      source: doc.sliceString(from, to),
+      spacing: containerSpacing(open[1])
+    })
     // 内部不参与行内/数学/代码等任何装饰，避免与整块渲染打架
     codeRanges.push({ from, to })
-    for (let k = i; k <= j; k++) timelineLines.add(k)
+    for (let k = i; k <= j; k++) containerLines.add(k)
     i = j
   }
 
@@ -519,7 +561,7 @@ function buildDecorations(state: EditorState): DecorationSet {
     enter(node) {
       if (fmBoundary && node.to <= fmBoundary) return false
       if (rawLines.has(doc.lineAt(node.from).number)) return false
-      if (timelineLines.has(doc.lineAt(node.from).number)) return false
+      if (containerLines.has(doc.lineAt(node.from).number)) return false
       if (node.name === 'FencedCode') {
         fnSkipRanges.push({ from: node.from, to: node.to })
         return false
@@ -558,7 +600,7 @@ function buildDecorations(state: EditorState): DecorationSet {
     fnSkipRanges.some((r) => pos >= r.from && pos <= r.to) ||
     fnTableRanges.some((r) => pos >= r.from && pos <= r.to)
   for (let i = 1; i <= doc.lines; i++) {
-    if (rawLines.has(i) || timelineLines.has(i)) continue
+    if (rawLines.has(i) || containerLines.has(i)) continue
     const line = doc.line(i)
     if (fmBoundary && line.from < fmBoundary) continue
     if (inFnSkip(line.from)) continue
@@ -624,7 +666,7 @@ function buildDecorations(state: EditorState): DecorationSet {
       // 手风琴整段跳过：标题行、正文、收尾 +++ 一律按源码显示
       if (rawLines.has(doc.lineAt(node.from).number)) return false
       // 时间线整段跳过：由整块渲染接管
-      if (timelineLines.has(doc.lineAt(node.from).number)) return false
+      if (containerLines.has(doc.lineAt(node.from).number)) return false
       if (name === 'FencedCode') {
         codeRanges.push({ from: node.from, to: node.to })
         // 光标在块内：整块原样显示 Markdown（``` 围栏、语言标记都不隐藏），方便直接改代码
@@ -890,18 +932,49 @@ function buildDecorations(state: EditorState): DecorationSet {
           const text = state.sliceDoc(node.from, node.to)
           const m = /^!\[([^\]]*)\]\(\s*<?([^)>]+?)>?(?:\s+"[^"]*")?\s*\)/.exec(text)
           if (m) {
-            ranges.push(
-              Decoration.replace({ widget: new ImageWidget(m[2], m[1]) }).range(node.from, node.to)
-            )
+            const line = doc.lineAt(node.from)
+            let contentEnd = node.to
+            let specShown = false
             // 图片后的属性规格（如 drawio 缩略图的 {data-type=drawio data-xml=…}）：
             // 预览由 markdown-it-attrs 消费掉不显示，所见里同样隐藏；光标停在规格内时回显源码
-            const lineEnd = doc.lineAt(node.to).to
-            const spec = /^\{([^{}\n]+)\}/.exec(doc.sliceString(node.to, lineEnd))
+            const spec = /^\{([^{}\n]+)\}/.exec(doc.sliceString(node.to, line.to))
             if (spec && /(^|\s)[\w:-]+=/.test(spec[1])) {
               const specFrom = node.to
               const specTo = node.to + spec[0].length
-              if (!selOverlaps(state, specFrom, specTo)) {
+              contentEnd = specTo
+              if (selOverlaps(state, specFrom, specTo)) {
+                specShown = true
+              } else {
                 ranges.push(Decoration.replace({}).range(specFrom, specTo))
+              }
+            }
+            // 独占一行的图片：行盒收紧贴合图片本身，
+            // 预览的 1.6em 上下外边距改由相邻行的内边距承接，
+            // 避免图片行比图片自身高出一大截
+            const standalone =
+              !specShown &&
+              doc.sliceString(line.from, node.from).trim() === '' &&
+              doc.sliceString(contentEnd, line.to).trim() === ''
+            ranges.push(
+              Decoration.replace({
+                widget: new ImageWidget(m[2], m[1], standalone, node.from)
+              }).range(node.from, node.to)
+            )
+            if (standalone) {
+              ranges.push(Decoration.line({ class: 'momark-wys-img-line' }).range(line.from))
+              if (line.number > 1 && !prevBlank(line.number)) {
+                ranges.push(
+                  Decoration.line({ class: 'momark-wys-img-gap-before' }).range(
+                    doc.line(line.number - 1).from
+                  )
+                )
+              }
+              if (line.number < doc.lines && !nextBlank(line.number)) {
+                ranges.push(
+                  Decoration.line({ class: 'momark-wys-img-gap-after' }).range(
+                    doc.line(line.number + 1).from
+                  )
+                )
               }
             }
           }
@@ -1114,6 +1187,43 @@ function buildDecorations(state: EditorState): DecorationSet {
     }
   }
 
+  // 定义列表（markdown-it-deflist，lezer 不解析）：定义行的 `: ` 标记隐藏，
+  // 整行按预览 dd 的 40px 左缩进；后续定义行（同属一条定义列表）不再校验术语行
+  // 术语行必须是段落行：先收集段落覆盖的行（不能对行首做 resolveInner——
+  // 段落里挂了行内语法树，解析会落进 mounted 树，看不到外层 Paragraph）
+  const paraLines = new Set<number>()
+  tree.iterate({
+    from: 0,
+    to,
+    enter(node) {
+      if (node.name !== 'Paragraph') return
+      const a = doc.lineAt(node.from).number
+      const b = doc.lineAt(Math.min(node.to, doc.length)).number
+      for (let k = a; k <= b; k++) paraLines.add(k)
+      return false
+    }
+  })
+  let prevDefLine = -1
+  for (let i = 1; i <= doc.lines; i++) {
+    if (rawLines.has(i) || containerLines.has(i)) continue
+    const line = doc.line(i)
+    if (fmBoundary && line.from < fmBoundary) continue
+    if (inCode(line.from) || inMath(line.from)) continue
+    const m = /^( {0,3})([:~])[ \t]+/.exec(line.text)
+    if (!m) continue
+    // 定义行必须紧跟术语行（段落）或上一条定义行；单独出现的 `: ` 在预览里只是普通段落
+    if (prevDefLine !== i - 1) {
+      if (i === 1 || !paraLines.has(i - 1)) continue
+    }
+    prevDefLine = i
+    ranges.push(Decoration.line({ class: 'momark-wys-dd' }).range(line.from))
+    const markFrom = line.from + m[1].length
+    const markTo = line.from + m[0].length
+    if (!selOverlaps(state, markFrom, markTo)) {
+      ranges.push(Decoration.replace({}).range(markFrom, markTo))
+    }
+  }
+
   // ==高亮== 与 =={规格}高亮==（momark 自定义语法，lezer 不解析）。
   // 规格解析规则与 core 的 setupHighlightColors 完全一致，非法规格整体不消费。
   for (let i = 1; i <= doc.lines; i++) {
@@ -1165,7 +1275,7 @@ function buildDecorations(state: EditorState): DecorationSet {
   // 段落 / 标题末尾的 {align:…} 规格（与 core 的 setupAlignSpec 一致）：
   // 整行承接对齐，规格源码隐藏；光标停在规格内时回显便于修改
   for (let i = 1; i <= doc.lines; i++) {
-    if (rawLines.has(i) || timelineLines.has(i)) continue
+    if (rawLines.has(i) || containerLines.has(i)) continue
     const line = doc.line(i)
     if (inCode(line.from) || inMath(line.from)) continue
     if (!line.text.includes('{align:')) continue
@@ -1182,10 +1292,10 @@ function buildDecorations(state: EditorState): DecorationSet {
     }
   }
 
-  // 时间线整块渲染。和其他块级 widget 一样：光标在块内时回显 ::: 源码，
+  // ::: 容器整块渲染。和其他块级 widget 一样：光标在块内时回显 ::: 源码，
   // 移开后再整块渲染回去
   if (renderBlockHook) {
-    for (const block of timelineBlocks) {
+    for (const block of containerBlocks) {
       if (selOverlaps(state, block.from, block.to)) continue
       ranges.push(
         Decoration.replace({
@@ -1193,18 +1303,21 @@ function buildDecorations(state: EditorState): DecorationSet {
           block: true
         }).range(block.from, block.to)
       )
-      // 预览里 .momark-timeline 有 1.4em=22.4px 上下外边距；块内首末子元素的外边距被清零，
-      // 这里用行外 spacer 补回同样的呼吸感
+      // 预览里各容器块有专属上下外边距；块内首末子元素的外边距被清零，
+      // 这里用行外 spacer 补回同样的呼吸感（对齐容器无边距，不需要）
+      if (!block.spacing) continue
       const firstL = doc.lineAt(block.from).number
       const lastL = doc.lineAt(block.to).number
       if (firstL > 1 && !prevBlank(firstL)) {
         ranges.push(
-          Decoration.replace({ widget: new SpacerWidget(22.4), block: true }).range(block.from)
+          Decoration.replace({ widget: new SpacerWidget(block.spacing), block: true }).range(
+            block.from
+          )
         )
       }
       if (lastL < doc.lines && !nextBlank(lastL)) {
         ranges.push(
-          Decoration.replace({ widget: new SpacerWidget(22.4), block: true }).range(
+          Decoration.replace({ widget: new SpacerWidget(block.spacing), block: true }).range(
             doc.line(lastL + 1).from
           )
         )
@@ -1252,3 +1365,4 @@ export const wysiwyg: Extension = [
     }
   })
 ]
+

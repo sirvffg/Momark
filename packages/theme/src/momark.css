@@ -1234,6 +1234,11 @@
 }
 .cm-editor .momark-wys-rendered > :first-child { margin-top: 0; }
 .cm-editor .momark-wys-rendered > :last-child { margin-bottom: 0; }
+/* draw.io 块：编辑器里去掉预览容器的外描边，只保留画布本身 */
+.cm-editor .momark-wys-rendered .momark-drawio {
+  border: 0;
+  background: transparent;
+}
 
 /* 引用块：aemeath blockquote（左条 3px、底色 7%、软色文字、右侧圆角 9px）；行盒同普通行，外边距走行外 spacer */
 .cm-editor .cm-line.momark-wys-quote {
@@ -1400,6 +1405,8 @@
 /* 列表嵌套缩进：每层 1.5em，首层让出 marker 位置 */
 .cm-editor .cm-line.momark-wys-li2 { padding-left: 33px; }
 .cm-editor .cm-line.momark-wys-li3 { padding-left: 57px; }
+/* 定义列表定义行：`: ` 标记隐藏后，正文与预览 dd 一样左缩进 40px */
+.cm-editor .cm-line.momark-wys-dd { padding-left: 40px; }
 /* 勾选框：仿 Cherry 自绘（16×16、1.5px 描边、选中主题色+白勾） */
 .cm-editor .momark-wys-task {
   appearance: none;
@@ -1434,6 +1441,16 @@
   border-radius: 9px;
   box-shadow: 0 10px 30px -18px rgba(15, 23, 42, .45);
 }
+/* 独占一行的图片：改为行内块并顶端对齐，行盒高度贴合图片本身（不再叠加行高），
+   预览的 1.6em 上下外边距改由相邻行的内边距承接 */
+.cm-editor .momark-wys-img--standalone {
+  display: inline-block;
+  vertical-align: top;
+  margin: 0;
+}
+.cm-editor .cm-line.momark-wys-img-line { text-align: center; }
+.cm-editor .cm-line.momark-wys-img-gap-before { padding-bottom: 25.6px; }
+.cm-editor .cm-line.momark-wys-img-gap-after { padding-top: 25.6px; }
 .cm-editor .momark-wys-math { font-size: 1.02em; }
 .cm-editor .momark-wys-math--block { display: block; margin: 27.2px 0; padding: .2em 0; text-align: center; overflow-x: auto; overflow-y: hidden; contain: inline-size; }
 .cm-editor .momark-wys-math .katex-display { margin: 0; }
