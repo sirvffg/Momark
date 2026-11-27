@@ -1009,7 +1009,7 @@
 }
 .momark-prose .momark-chart__canvas {
   width: 100%;
-  height: clamp(240px, 42vw, 360px);
+  height: clamp(220px, 30vw, 320px);
 }
 .momark-prose .momark-chart.is-failed { border-color: color-mix(in oklch, oklch(0.64 0.18 26) 45%, var(--momark-line)); }
 

@@ -1379,6 +1379,11 @@
 .cm-editor .momark-wys-math--block { display: block; margin: 27.2px 0; padding: .2em 0; text-align: center; overflow-x: auto; overflow-y: hidden; }
 .cm-editor .momark-wys-math .katex-display { margin: 0; }
 .cm-editor .momark-wys-table-wrap { margin: 25.6px 0; overflow-x: auto; }
+/* 以 widget 顶层节点出现的块级公式 / 表格：外边距由行外 spacer 承接。
+   块级 widget 自身的 margin 不计入 CodeMirror 的量高，会让后续行的高度映射整体偏小，
+   导致点击位置与激活行串行（点标题却激活下一块） */
+.cm-editor .cm-content > .momark-wys-math--block,
+.cm-editor .cm-content > .momark-wys-table-wrap { margin-block: 0; }
 .cm-editor .momark-wys-table {
   border-collapse: collapse;
   border: 1px solid var(--momark-line);

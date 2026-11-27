@@ -210,15 +210,34 @@ interface TableData {
 }
 
 class TableWidget extends WidgetType {
-  constructor(readonly data: TableData) {
+  constructor(
+    readonly data: TableData,
+    /** 源码起点：点一下把光标放进表格块，装饰随之拆除、回显表格源码 */
+    readonly from = -1
+  ) {
     super()
   }
   eq(other: TableWidget) {
-    return JSON.stringify(other.data) === JSON.stringify(this.data)
+    return (
+      other.from === this.from && JSON.stringify(other.data) === JSON.stringify(this.data)
+    )
   }
-  toDOM() {
+  toDOM(view?: EditorView) {
     const wrap = document.createElement('div')
     wrap.className = 'momark-wys-table-wrap'
+    // 表格是被整体替换的 widget，CodeMirror 不会把点击映射成光标，必须自己接管；
+    // 用捕获阶段，避免单元格等内部元素吞掉事件
+    if (view && this.from >= 0) {
+      wrap.addEventListener(
+        'mousedown',
+        (event) => {
+          event.preventDefault()
+          view.focus()
+          view.dispatch({ selection: { anchor: this.from } })
+        },
+        true
+      )
+    }
     const table = document.createElement('table')
     table.className = 'momark-wys-table'
     const thead = document.createElement('thead')
@@ -367,8 +386,9 @@ class BlockRenderWidget extends WidgetType {
     super()
   }
   eq(other: BlockRenderWidget) {
-    // from 必须参与比较：文档改动后位置会变，复用旧实例会把光标 dispatch 到过期位置
-    return other.source === this.source && other.from === this.from && other.reveal === this.reveal
+    // 位置也要比较：文档改动后若沿用旧 widget 的 DOM 复用，事件闭包里是旧 from，
+    // 点击渲染块会跳到错误位置
+    return other.source === this.source && other.reveal === this.reveal && other.from === this.from
   }
   get estimatedHeight() {
     return 140
@@ -795,11 +815,27 @@ function buildDecorations(state: EditorState): DecorationSet {
             const startLine = doc.lineAt(node.from)
             const endLine = doc.lineAt(node.to)
             ranges.push(
-              Decoration.replace({ widget: new TableWidget(data), block: true }).range(
+              Decoration.replace({ widget: new TableWidget(data, node.from), block: true }).range(
                 startLine.from,
                 endLine.to
               )
             )
+            // 预览里表格上下各 25.6px 外边距；widget 的 margin 不参与量高，
+            // 会让后续行的高度映射整体偏小、点击串行，改由行外 spacer 承接
+            if (startLine.number > 1 && !prevBlank(startLine.number)) {
+              ranges.push(
+                Decoration.replace({ widget: new SpacerWidget(25.6), block: true }).range(
+                  startLine.from
+                )
+              )
+            }
+            if (endLine.number < doc.lines && !nextBlank(endLine.number)) {
+              ranges.push(
+                Decoration.replace({ widget: new SpacerWidget(25.6), block: true }).range(
+                  doc.line(endLine.number + 1).from
+                )
+              )
+            }
           }
         }
         return false
@@ -881,6 +917,20 @@ function buildDecorations(state: EditorState): DecorationSet {
           endLine.to
         )
       )
+      // 预览里块级公式上下各 27.2px 外边距。widget 自身的 margin 不计入 CodeMirror
+      // 的量高，会让后续所有行的高度映射整体偏小、点击串行，必须改由行外 spacer 承接
+      if (line.number > 1 && !prevBlank(line.number)) {
+        ranges.push(
+          Decoration.replace({ widget: new SpacerWidget(27.2), block: true }).range(line.from)
+        )
+      }
+      if (endLine.number < doc.lines && !nextBlank(endLine.number)) {
+        ranges.push(
+          Decoration.replace({ widget: new SpacerWidget(27.2), block: true }).range(
+            doc.line(endLine.number + 1).from
+          )
+        )
+      }
     }
     mathBlocks.push({ from: line.from, to: endLine.to })
     i = j
@@ -957,13 +1007,14 @@ function buildDecorations(state: EditorState): DecorationSet {
     }
   }
 
-  // 时间线整块渲染。用不可点击的 widget：块级 replace 装饰一旦被光标拆掉，
-  // CodeMirror 不会重建，整块会变成一片空白，所以这里不做「点进去看源码」
+  // 时间线整块渲染。和其他块级 widget 一样：光标在块内时回显 ::: 源码，
+  // 移开后再整块渲染回去
   if (renderBlockHook) {
     for (const block of timelineBlocks) {
+      if (selOverlaps(state, block.from, block.to)) continue
       ranges.push(
         Decoration.replace({
-          widget: new BlockRenderWidget(block.source, block.from, false),
+          widget: new BlockRenderWidget(block.source, block.from),
           block: true
         }).range(block.from, block.to)
       )

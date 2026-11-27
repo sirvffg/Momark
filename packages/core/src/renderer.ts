@@ -2056,6 +2056,40 @@ function parseChartOption(source: string): Record<string, unknown> {
   }
 }
 
+/** 直角坐标系系列（有 grid，才需要压紧坐标轴留白） */
+const CARTESIAN_SERIES = new Set([
+  'line',
+  'bar',
+  'scatter',
+  'effectScatter',
+  'heatmap',
+  'candlestick',
+  'boxplot',
+  'pictorialBar',
+  'custom'
+])
+
+/**
+ * 未显式写 grid 时收紧默认留白：ECharts 默认上下各留 60px（给标题/图例用），
+ * 没有标题的图表会空出很大一条；containLabel 让轴标签也算进 grid 内。
+ * 配了标题 / 图例 / 缩放 / 视觉映射时保持 ECharts 默认留白，避免元素重叠。
+ */
+function applyChartGridDefault(option: Record<string, unknown>): void {
+  if (option.grid !== undefined) return
+  if (
+    option.title !== undefined ||
+    option.legend !== undefined ||
+    option.dataZoom !== undefined ||
+    option.visualMap !== undefined
+  ) {
+    return
+  }
+  const raw = option.series as unknown
+  const series: any[] = Array.isArray(raw) ? raw : raw ? [raw] : []
+  if (!series.some((item) => item && CARTESIAN_SERIES.has(String(item.type)))) return
+  option.grid = { top: 20, bottom: 8, left: 8, right: 16, containLabel: true }
+}
+
 async function enhanceChart(root: ParentNode, url?: string): Promise<void> {
   const nodes = Array.from(root.querySelectorAll<HTMLElement>('.momark-chart:not(.is-rendered)'))
   if (!nodes.length) return
@@ -2072,6 +2106,7 @@ async function enhanceChart(root: ParentNode, url?: string): Promise<void> {
     if (!canvas || !source.trim()) continue
     try {
       const option = parseChartOption(source)
+      applyChartGridDefault(option)
       for (const name of collectChartMaps(option)) {
         await ensureChartMap(echarts, name, url || DEFAULT_ECHARTS_URL)
       }

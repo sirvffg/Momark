@@ -1618,18 +1618,27 @@ function currentEditorTopLine(): number {
   return editorView.state.doc.lineAt(editorView.lineBlockAtHeight(top).from).number
 }
 
-/** 预览区顶部可见的标题行号（没有标题时返回 0） */
-function currentPreviewTopLine(): number {
-  const container = previewPaneEl.value
-  const prose = previewEl.value
-  if (!container || !prose || container.clientWidth === 0) return 0
-  const minY = container.getBoundingClientRect().top
-  let active = 0
-  for (const heading of prose.querySelectorAll<HTMLElement>('h1,h2,h3,h4,h5,h6')) {
-    if (heading.getBoundingClientRect().top > minY + 20) break
-    active = Number(heading.dataset.line || 0) || active
+/** 预览区顶部对应的源码行号（浮点）：按顶层块的行号插值，比只认标题更细 */
+function currentPreviewTopLinePrecise(): number {
+  const pane = previewPaneEl.value
+  const anchors = previewLineAnchors()
+  if (!pane || !anchors.length) return 0
+  const top = pane.scrollTop
+  if (top <= anchors[0].preview) return anchors[0].line
+  for (let index = 1; index < anchors.length; index += 1) {
+    const prev = anchors[index - 1]
+    const next = anchors[index]
+    if (top <= next.preview) {
+      const span = next.preview - prev.preview
+      const ratio = span > 0 ? (top - prev.preview) / span : 0
+      return prev.line + ratio * (next.line - prev.line)
+    }
   }
-  return active
+  return anchors[anchors.length - 1].line
+}
+
+function currentPreviewTopLine(): number {
+  return Math.round(currentPreviewTopLinePrecise())
 }
 
 function updateEditorTocCurrent(): void {
@@ -1644,20 +1653,29 @@ function updateEditorTocCurrent(): void {
   tocActiveLine.value = active
 }
 
-/** 把预览区立即定位到指定行之前最近的标题，用于切换模式时补齐隐藏侧的位置 */
+/** 把预览区定位到指定源码行：按顶层块的行号插值，用于切换模式时补齐隐藏侧的位置 */
 function scrollPreviewToLine(line: number): void {
   const pane = previewPaneEl.value
-  const prose = previewEl.value
-  if (!pane || !prose || !line) return
-  let target: HTMLElement | null = null
-  for (const heading of prose.querySelectorAll<HTMLElement>('h1,h2,h3,h4,h5,h6')) {
-    const headingLine = Number(heading.dataset.line || 0)
-    if (!headingLine || headingLine > line) continue
-    target = heading
+  const anchors = previewLineAnchors()
+  if (!pane || !line || !anchors.length) return
+  const last = anchors[anchors.length - 1]
+  let top = last.preview
+  if (line <= anchors[0].line) {
+    top = anchors[0].preview
+  } else if (line < last.line) {
+    for (let index = 1; index < anchors.length; index += 1) {
+      const prev = anchors[index - 1]
+      const next = anchors[index]
+      if (line <= next.line) {
+        const span = next.line - prev.line
+        const ratio = span > 0 ? (line - prev.line) / span : 0
+        top = prev.preview + ratio * (next.preview - prev.preview)
+        break
+      }
+    }
   }
-  if (!target) return
-  const top = target.getBoundingClientRect().top - pane.getBoundingClientRect().top + pane.scrollTop - 16
-  applyScroll(pane, Math.max(0, top))
+  const max = Math.max(0, pane.scrollHeight - pane.clientHeight)
+  applyScroll(pane, Math.max(0, Math.min(max, top)))
   updateTocCurrent()
 }
 
@@ -2168,89 +2186,42 @@ function syncLineBar(): void {
   })
 }
 
-/* ---------- 分屏滚动同步（参考 Cherry：按源码行建立锚点） ---------- */
+/* ---------- 分屏滚动同步（按源码行建立锚点，四种模式之间切换也按行对齐） ---------- */
 
-interface ScrollAnchor {
+interface LineAnchor {
+  line: number
   preview: number
-  editor: number
 }
 
 let syncing = false
 let syncFrame = 0
-let scrollAnchors: ScrollAnchor[] = []
-let anchorsAt = 0
+let previewAnchors: LineAnchor[] = []
+let previewAnchorsAt = 0
 
 function invalidateScrollAnchors(): void {
-  scrollAnchors = []
-  anchorsAt = 0
+  previewAnchors = []
+  previewAnchorsAt = 0
 }
 
-/** 预览区每个顶层块都带 data-line，和 CodeMirror 的行位置一一对应 */
-function collectScrollAnchors(): ScrollAnchor[] {
-  const editorView = view
-  const root = previewEl.value
-  const pane = previewPaneEl.value
-  if (!editorView || !root || !pane) return []
-  const paneRect = pane.getBoundingClientRect()
-  const doc = editorView.state.doc
-  const anchors: ScrollAnchor[] = []
-
-  for (const child of Array.from(root.children)) {
-    if (!(child instanceof HTMLElement)) continue
-    const raw = child.dataset.line
-    if (!raw) continue
-    const lineNumber = Math.min(doc.lines, Math.max(1, Number.parseInt(raw, 10) || 1))
-    const block = editorView.lineBlockAt(doc.line(lineNumber).from)
-    const rect = child.getBoundingClientRect()
-    anchors.push({
-      preview: rect.top - paneRect.top + pane.scrollTop,
-      editor: block.top
-    })
-  }
-
-  anchors.sort((a, b) => a.preview - b.preview)
-  return anchors
-}
-
-function getScrollAnchors(): ScrollAnchor[] {
+/** 预览区顶层块的（源码行号, 内容坐标 top），按行号升序；250ms 内复用，避免每帧量 DOM */
+function previewLineAnchors(): LineAnchor[] {
   const now = performance.now()
-  if (!scrollAnchors.length || now - anchorsAt > 250) {
-    const next = collectScrollAnchors()
-    if (next.length) scrollAnchors = next
-    anchorsAt = now
+  if (previewAnchors.length && now - previewAnchorsAt < 250) return previewAnchors
+  const pane = previewPaneEl.value
+  const prose = previewEl.value
+  if (!pane || !prose || pane.clientWidth === 0) return previewAnchors
+  const paneTop = pane.getBoundingClientRect().top
+  const anchors: LineAnchor[] = []
+  for (const child of Array.from(prose.children)) {
+    if (!(child instanceof HTMLElement)) continue
+    const line = Number.parseInt(child.dataset.line || '', 10)
+    if (!line) continue
+    anchors.push({ line, preview: child.getBoundingClientRect().top - paneTop + pane.scrollTop })
   }
-  return scrollAnchors
-}
-
-function interpolateScroll(
-  anchors: ScrollAnchor[],
-  from: 'preview' | 'editor',
-  to: 'preview' | 'editor',
-  value: number,
-  sourceMax: number,
-  targetMax: number
-): number {
-  if (!anchors.length) return sourceMax > 0 ? (value / sourceMax) * targetMax : 0
-
-  const first = anchors[0]
-  if (value <= first[from]) {
-    return first[from] > 0 ? (value / first[from]) * first[to] : first[to]
-  }
-
-  for (let index = 1; index < anchors.length; index += 1) {
-    const prev = anchors[index - 1]
-    const next = anchors[index]
-    if (value <= next[from]) {
-      const span = next[from] - prev[from]
-      const ratio = span > 0 ? (value - prev[from]) / span : 0
-      return prev[to] + ratio * (next[to] - prev[to])
-    }
-  }
-
-  const last = anchors[anchors.length - 1]
-  const span = sourceMax - last[from]
-  const ratio = span > 0 ? (value - last[from]) / span : 1
-  return last[to] + ratio * (targetMax - last[to])
+  anchors.sort((a, b) => a.line - b.line)
+  previewAnchors = anchors
+  previewAnchorsAt = now
+  return anchors
 }
 
 function applyScroll(to: HTMLElement, top: number): void {
@@ -2315,6 +2286,19 @@ function smoothScrollEl(el: HTMLElement, top: number): Promise<void> {
   })
 }
 
+/** 只改滚动位置、不动光标：分屏时预览滚动联动编辑区用（保留行内小数，滚动更顺） */
+function scrollEditorToLineQuiet(line: number): void {
+  const editorView = view
+  if (!editorView || !line) return
+  const doc = editorView.state.doc
+  const value = Math.min(Math.max(1, line), doc.lines)
+  const base = Math.min(Math.floor(value), doc.lines)
+  const top = editorView.lineBlockAt(doc.line(base).from).top
+  const next = base < doc.lines ? editorView.lineBlockAt(doc.line(base + 1).from).top : top
+  const max = Math.max(0, editorView.scrollDOM.scrollHeight - editorView.scrollDOM.clientHeight)
+  applyScroll(editorView.scrollDOM, Math.max(0, Math.min(max, top + (value - base) * (next - top))))
+}
+
 function syncScroll(source: 'editor' | 'preview'): void {
   if (props.state.mode !== 'split' || syncing || smoothScrollLocks > 0) return
   const scroller = view?.scrollDOM
@@ -2335,16 +2319,9 @@ function syncScroll(source: 'editor' | 'preview'): void {
     return
   }
 
-  const anchors = getScrollAnchors()
-  const target = interpolateScroll(
-    anchors,
-    source,
-    source === 'editor' ? 'preview' : 'editor',
-    from.scrollTop,
-    fromMax,
-    toMax
-  )
-  applyScroll(to, Math.min(toMax, Math.max(0, target)))
+  // 按源码行对齐：两侧块高差异大时也不会像像素插值那样越滚越偏
+  if (source === 'editor') scrollPreviewToLine(currentEditorTopLine())
+  else scrollEditorToLineQuiet(currentPreviewTopLinePrecise())
 }
 
 function queueSync(source: 'editor' | 'preview'): void {
@@ -3704,20 +3681,23 @@ watch(
     await nextTick()
     if (previewEl.value && previewEl.value.clientWidth > 0) enhance(previewEl.value)
     remeasure()
+    // 隐藏侧的量高结果不可用，切换后必须重新采集锚点
+    invalidateScrollAnchors()
     updateTocCurrent()
     updateEditorTocCurrent()
-    // 编辑 / 所见 / 分屏都算「编辑侧」，预览是另一侧；任意两侧之间都按标题锚点对齐
+    // 编辑 / 所见 / 分屏都算「编辑侧」，预览是另一侧；任意两侧之间都按源码行对齐
     const wasPreview = prevMode === 'preview'
     const isPreview = mode === 'preview'
     if (isPreview && !wasPreview) {
-      // 任意编辑侧切到预览：预览对齐到编辑器当前所在标题
+      // 任意编辑侧切到预览：预览对齐到编辑器当前所在行
       scrollPreviewToLine(sourceLine)
     } else if (!isPreview && wasPreview) {
-      // 预览切回编辑 / 所见 / 分屏：编辑器落到预览顶部标题所在行
+      // 预览切回编辑 / 所见 / 分屏：编辑器落到预览顶部所在行
       scrollEditorToLine(sourceLine)
-    } else if (mode === 'split' && prevMode !== 'split') {
-      // 切进分屏：顺便把预览带到编辑器当前位置
-      queueSync('editor')
+    } else {
+      // 编辑 / 所见 / 分屏之间切换：块的渲染高度不同，按行把顶部位置还原
+      scrollEditorToLineQuiet(sourceLine)
+      if (mode === 'split' && prevMode !== 'split') scrollPreviewToLine(sourceLine)
     }
   }
 )
