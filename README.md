@@ -32,7 +32,22 @@
 </p>
 
 ---
+## 简介
+**Momark · 墨刻** 是一款“网页版”Markdown 编辑器与渲染引擎：左边写 Markdown，右边所见即所得，同一份内容在博客、文档站或任何前端页面里都能得到一致的呈现。
 
+编辑器提供 **编辑 / 所见即所得 / 分屏 / 预览** 四种视图，带工具栏、大纲侧栏、三栏拖拽与分屏同步滚动，支持粘贴 / 拖拽上传、6 套皮肤与 8 套代码配色；渲染端内置 GFM 扩展、KaTeX、Mermaid、ECharts、Graphviz、abc 简谱、draw.io 与文件卡片预览。
+
+一套内核，三种接入面：**博客后台编辑器**、**前台文章渲染**、**纯 JS SDK**。Vue 3 组件、Web Component、iframe、构建期 SSR 均可直接接入，`langs`、`drawio`、`abcjs` 等资源随包附带，支持内网离线部署。
+
+---
+
+## 背景
+
+做自己的博客系统 [RainyNext](https://github.com/sirvffg/RainyNest) 时，我先试了 Vditor 和腾讯的 Cherry Markdown，但两款都不太顺手：Vditor 在移动端的体验一般，语法支持也偏少；Cherry 语法更丰富，可编辑模式又太少。于是就有了 Momark 墨刻——一款补齐这两个短板的网页版 Markdown 编辑器：移动端可用、语法覆盖更全，同时提供编辑、所见即所得、分屏、预览四种视图。
+
+也希望它能给 Markdown 编辑器生态多提供一种选择，让你在编辑与呈现文字时更顺手一点。
+
+---
 ## 特性
 
 | 分类 | 能力 |
@@ -42,7 +57,7 @@
 | 数学与图表 | KaTeX 行内 / 块级公式，Mermaid 流程图与时序图懒加载，ECharts、Graphviz、abc 简谱 |
 | draw.io | 工具栏直接打开本地中文版编辑器，保存为「PNG 缩略图 + data-xml」写入 Markdown，点图可再次编辑，前台兼容旧 `drawio` 代码块 |
 | 阅读增强 | 图片灯箱、脚注跳转与返回、目录高亮、阅读进度 |
-| 编辑器 | 仿 Vditor / Cherry 的工具栏、大纲侧栏、三栏拖拽、分屏同步滚动、粘贴 / 拖拽上传、编辑 / 所见即所得 / 分屏 / 预览四种视图 |
+| 编辑器 | 工具栏、大纲侧栏、三栏拖拽、分屏同步滚动、粘贴 / 拖拽上传、编辑 / 所见即所得 / 分屏 / 预览四种视图 / 空行悬浮条、主题菜单、公式面板、目录跟随 |
 | 主题 | 编辑器内置 6 套皮肤（亮色 / 暗黑 / 晨雾 / 樱云 / 清新 / 护眼，随 `theme` 明暗自动联动）与 8 套代码配色（亮暗成对）；前台用 `--momark-*` CSS 变量覆盖颜色、圆角、阴影 |
 | 接入 | Vue 3 组件、Web Component、iframe、服务端渲染、脚本 SDK |
 
@@ -68,6 +83,15 @@
 </p>
 
 </details>
+
+## 极限测试
+
+打开一篇 **144171 行** 的长文档，分屏与所见即所得视图仍能正常编辑、滚动与同步，已接近编辑极限；受电脑性能与浏览器限制，测试结果仅供参考。
+
+<p align="center">
+  <img src="./assets/test.png" width="49%" alt="长文档分屏视图" />
+  <img src="./assets/test_see.png" width="49%" alt="长文档所见即所得视图" />
+</p>
 
 ## 快速开始
 
@@ -114,7 +138,8 @@ npm run dev
 - 渲染风格参考-朝朝听雨 [Aemeath](https://github.com/Jarvis0227/Aemeath)，[博客](https://rainzt.cn/)
 - 项目界面优化-小曦 [博客](https://xiaoxi.ac.cn/)
 - 编辑器界面参考 [素笺 · Markdown编辑器](https://github.com/fishpond-studio/sujian)
-- 部分markdown语法参考 [腾讯 ·cherry-markdown](https://github.com/Tencent/cherry-markdown)
+- 部分markdown语法参考 [腾讯 ·Cherry-markdown](https://github.com/Tencent/cherry-markdown)
+- 所见即所得块级渲染参考 [Vitdor markown](https://github.com/Vanessa219/vditor)
 
 ## 开源协议与商业授权 / License & Commercial Licensing
 

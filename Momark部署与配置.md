@@ -486,11 +486,98 @@ await render('#article', '# 标题\n\n正文', {
 - SDK 与编辑器入口都是 ESM，必须用 `<script type="module">` 引入
 - `langs/` 必须与主 js 同级部署，缺失会导致对应语言或配色回退
 - 前台渲染 drawio 需要站点可访问的 drawio 目录，默认 `/drawio`，可用 `options.drawioBaseUrl` 覆盖
-- 发布包里的 drawio 是精简版：保留渲染 / 编辑、stencils、shapes、图片与中英文语言包，去掉了 Java 服务端文件、模板图库和其他语言；需要完整版时删除 `vendor/drawio` 后运行 `npm run drawio:fetch`
+- 发布包里的 drawio 是精简版：保留渲染 / 编辑、stencils、shapes、图片与中英文语言包，不包含 Java 服务端文件、模板图库和其他语言
 - 不能直接双击 `index.html`（浏览器禁止 `file://` 加载 ES Module），需要本地或线上静态服务器
 - 构建需要 Node.js 20.19+，运行时没有 Node 依赖
 
-运行 `build.ps1` 时除了四个 zip，还会在 `release/npm/` 下生成 `momark-core` / `momark-theme` / `momark-sdk` / `momark-editor` 的 tgz：可直接 `npm i ./release/npm/momark-editor-0.1.0.tgz` 安装，发布时按 core → theme → sdk → editor 的顺序（后两个把前两个写成普通依赖）。
+### 10.1 GitHub 部署
+
+**方式一：从 Release 下载使用**
+
+在 GitHub Release 页面下载对应的 zip，解压即可：
+
+- `momark-demo-v*.zip`：演示站，双击 `start-demo.bat`（或 `node serve.mjs`）打开
+- `momark-sdk-v*.zip`：只要前台渲染
+- `momark-editor-v*.zip`：只要后台编辑器
+- `momark-v*.zip`：完整包，各部分平铺在同一目录（共用一份 `drawio/`、`langs/`）
+
+**方式二：部署到 GitHub Pages**
+
+1. 解压 `momark-demo-v*.zip`，把里面的文件提交到仓库（或 `gh-pages` 分支）
+2. 在部署根目录放一个空的 `.nojekyll` 文件，避免 Jekyll 改写静态资源
+3. 仓库 Settings → Pages，Source 选择对应分支和目录
+4. 访问 `https://<用户名>.github.io/<仓库名>/`
+
+注意：
+
+- 必须通过 HTTP(S) 访问，`file://` 打开会白屏（ES Module 限制）
+- 站点放在子路径下也能正常工作，演示站构建使用相对路径
+- Pages 有单文件 100MB 限制，当前产物最大的文件约 9MB，不会触发
+- 自己的页面引用 SDK/编辑器时，静态资源同样要保持 `momark.js` 与 `langs/`、`drawio/` 等目录同级
+
+### 10.2 npm 安装与接入
+
+```bash
+npm i @momark/editor   # 后台编辑器（依赖 @momark/core、@momark/theme，会自动安装）
+npm i @momark/sdk      # 前台只读渲染（同样会自动安装 @momark/core、@momark/theme）
+npm i @momark/core     # 构建期渲染，把 Markdown 直接产出 HTML
+npm i @momark/theme    # 只要主题样式：aemeath.css（阅读）与 momark.css（编辑器）
+```
+
+Vue 项目还需要 `vue@^3.5`（peer 依赖）：
+
+```vue
+<script setup>
+import { MomarkEditor } from '@momark/editor'
+import '@momark/editor/style.css'
+</script>
+
+<template>
+  <MomarkEditor v-model="doc" />
+</template>
+```
+
+非 Vue 后台用 Web Component：
+
+```js
+import '@momark/editor/standalone'
+import '@momark/editor/standalone.css'
+```
+
+前台渲染用 SDK：
+
+```js
+import { render } from '@momark/sdk'
+import '@momark/sdk/momark.css'
+
+await render('#app', markdown)
+```
+
+**主题样式**：单独安装 `@momark/theme` 时按场景引入：
+
+```js
+import '@momark/theme/aemeath.css' // 前台阅读样式
+import '@momark/theme/momark.css'  // 编辑器界面样式
+```
+
+用 `@momark/editor` 或 `@momark/sdk` 时，这两份样式已经包含在 `@momark/editor/style.css`、`@momark/sdk/momark.css` 中，不需要重复引入。
+
+**静态资源（重要）**：`drawio/`、`abcjs/`、`graphviz/`、`echarts/`、`preview/` 是运行时按 URL 加载的脚本，打包器不会自动复制。直接整体部署 `dist/` 的脚本版可以免配置；用打包器引入 npm 包时，请把 `node_modules/@momark/editor/dist/`（SDK 为 `node_modules/@momark/sdk/dist/`）里的这几个目录拷到站点静态目录，再通过 `options` 指定：
+
+```js
+const options = {
+  drawioBaseUrl: '/momark/drawio',
+  abcjsUrl: '/momark/abcjs/abcjs-basic-min.js',
+  graphvizUrl: '/momark/graphviz/viz-standalone.mjs',
+  echartsUrl: '/momark/echarts/echarts.min.js',
+  jszipUrl: '/momark/preview/jszip.min.js',
+  docxPreviewUrl: '/momark/preview/docx-preview.min.js',
+  xlsxUrl: '/momark/preview/xlsx.full.min.js',
+  pptxPreviewUrl: '/momark/preview/pptx-preview.min.js'
+}
+```
+
+不想自己托管时，也可以把这些地址换成 CDN（`@momark/core` 的默认值就是 jsDelivr），但 drawio 需要自备可访问的目录。代码高亮的语言分块会跟随动态 `import` 由打包器自动拆分，不需要手动处理。
 
 ## <a name="s11"></a>11. 快速选型建议
 

@@ -42,7 +42,7 @@
 | Math and diagrams | KaTeX inline and block formulas, lazy-loaded Mermaid flowcharts and sequence diagrams, ECharts, Graphviz, abc notation |
 | draw.io | Opens a localized draw.io editor from the toolbar and stores diagrams as PNG thumbnail + `data-xml` inside Markdown; click to edit again, legacy `drawio` code blocks still render |
 | Reading enhancements | Image lightbox, footnote jump and back link, TOC highlighting, reading progress |
-| Editor | Vditor- / Cherry-style toolbar, outline sidebar, draggable three-column layout, synced split scrolling, paste / drag upload, edit / WYSIWYG / split / preview views |
+| Editor | Toolbar, outline sidebar, draggable three-column layout, synced split scrolling, paste / drag upload, edit / WYSIWYG / split / preview views (UI layout inspired by Sujian; WYSIWYG rhythm aligned with Vditor; float menu, theme menu, formula panel and TOC scroll-spy modeled on Cherry) |
 | Theming | 6 built-in editor skins (Light, Dark, Mist, Sakura, Fresh, Eye-care; synced with `theme`) and 8 light/dark code theme pairs; `--momark-*` CSS variables for reading colors, radii and shadows |
 | Integrations | Vue 3 component, Web Component, iframe, server-side rendering, script SDK |
 

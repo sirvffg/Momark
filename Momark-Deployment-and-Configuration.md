@@ -486,11 +486,98 @@ The editor stores user preferences in localStorage; clear them to restore defaul
 - SDK and editor entries are ESM; load them with `<script type="module">`
 - Deploy `langs/` next to the main JS; missing chunks fall back for that language or theme
 - draw.io rendering on the front end needs a reachable drawio directory (default `/drawio`, override with `options.drawioBaseUrl`)
-- The bundled drawio is a trimmed build: rendering / editing, stencils, shapes, images and the Chinese/English language packs are kept; Java server files, the template gallery and other languages are removed. For the full build, delete `vendor/drawio` and run `npm run drawio:fetch`
+- The bundled drawio is a trimmed build: rendering / editing, stencils, shapes, images and the Chinese/English language packs are kept; Java server files, the template gallery and other languages are not included
 - Opening `index.html` via `file://` fails because ES Modules are blocked; use a local or hosted static server
 - Building requires Node.js 20.19+; there is no Node dependency at runtime
 
-Besides the four zips, `build.ps1` also writes `momark-core` / `momark-theme` / `momark-sdk` / `momark-editor` tarballs to `release/npm/`: install them with `npm i ./release/npm/momark-editor-0.1.0.tgz`, or publish in the order core → theme → sdk → editor (the last two declare the first two as regular dependencies).
+### 10.1 GitHub deployment
+
+**Option 1: download from Releases**
+
+Download the matching zip from the GitHub Releases page and unzip it:
+
+- `momark-demo-v*.zip` — demo site; double-click `start-demo.bat` (or run `node serve.mjs`)
+- `momark-sdk-v*.zip` — renderer only
+- `momark-editor-v*.zip` — admin editor only
+- `momark-v*.zip` — complete package with everything in one flat directory (shared `drawio/`, `langs/`)
+
+**Option 2: deploy to GitHub Pages**
+
+1. Unzip `momark-demo-v*.zip` and commit the files (or push them to a `gh-pages` branch)
+2. Add an empty `.nojekyll` file at the deploy root so Jekyll leaves the assets alone
+3. Repository Settings → Pages, then pick the branch and folder
+4. Open `https://<user>.github.io/<repo>/`
+
+Notes:
+
+- Serve over HTTP(S); opening via `file://` shows a blank page (ES Module restriction)
+- Deploying under a sub-path works because the demo build uses relative URLs
+- Pages limits each file to 100MB; the largest file in the current build is about 9MB
+- On your own pages, keep `langs/`, `drawio/` and the other asset directories next to `momark.js`
+
+### 10.2 Installing from npm
+
+```bash
+npm i @momark/editor   # admin editor (depends on @momark/core and @momark/theme, installed automatically)
+npm i @momark/sdk      # front-end rendering (also installs @momark/core and @momark/theme)
+npm i @momark/core     # build-time rendering to HTML
+npm i @momark/theme    # theme styles only: aemeath.css (reading) and momark.css (editor)
+```
+
+Vue projects also need `vue@^3.5` (peer dependency):
+
+```vue
+<script setup>
+import { MomarkEditor } from '@momark/editor'
+import '@momark/editor/style.css'
+</script>
+
+<template>
+  <MomarkEditor v-model="doc" />
+</template>
+```
+
+Non-Vue backends can use the Web Component:
+
+```js
+import '@momark/editor/standalone'
+import '@momark/editor/standalone.css'
+```
+
+Front-end rendering with the SDK:
+
+```js
+import { render } from '@momark/sdk'
+import '@momark/sdk/momark.css'
+
+await render('#app', markdown)
+```
+
+**Theme styles**: when installing `@momark/theme` on its own, import what you need:
+
+```js
+import '@momark/theme/aemeath.css' // reading styles
+import '@momark/theme/momark.css'  // editor UI styles
+```
+
+With `@momark/editor` or `@momark/sdk`, both stylesheets are already included in `@momark/editor/style.css` and `@momark/sdk/momark.css`, so no extra import is needed.
+
+**Static assets (important)**: `drawio/`, `abcjs/`, `graphviz/`, `echarts/` and `preview/` are loaded at runtime by URL, so a bundler will not copy them. The script build (deploying `dist/` as-is) needs no configuration. When importing the npm package through a bundler, copy those directories from `node_modules/@momark/editor/dist/` (or `node_modules/@momark/sdk/dist/` for the SDK) into your static directory and pass them via `options`:
+
+```js
+const options = {
+  drawioBaseUrl: '/momark/drawio',
+  abcjsUrl: '/momark/abcjs/abcjs-basic-min.js',
+  graphvizUrl: '/momark/graphviz/viz-standalone.mjs',
+  echartsUrl: '/momark/echarts/echarts.min.js',
+  jszipUrl: '/momark/preview/jszip.min.js',
+  docxPreviewUrl: '/momark/preview/docx-preview.min.js',
+  xlsxUrl: '/momark/preview/xlsx.full.min.js',
+  pptxPreviewUrl: '/momark/preview/pptx-preview.min.js'
+}
+```
+
+You can also point these at a CDN instead of self-hosting (`@momark/core` already defaults to jsDelivr), but drawio needs a reachable directory you control. Syntax-highlighting language chunks follow dynamic `import`s and are split by your bundler automatically.
 
 ## <a name="s11"></a>11. Choosing an Integration
 
