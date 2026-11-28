@@ -133,6 +133,10 @@ npm run dev
 
 部署与配置文档覆盖：构建产物与部署要求、props / attributes / postMessage 协议、`saveFormat`（`md` / `html` / `htmlBody`）、`upload` 与 6 种文件类型、启动导入 Markdown、`options` 渲染参数覆盖、CSS 变量、localStorage 键。
 
+## 作者
+
+夏雨 · [auxa.cn](https://auxa.cn)
+
 ## 鸣谢
 
 - 渲染风格参考-朝朝听雨 [Aemeath](https://github.com/Jarvis0227/Aemeath)，[博客](https://rainzt.cn/)

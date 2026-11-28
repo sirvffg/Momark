@@ -32,7 +32,23 @@
 </p>
 
 ---
+## Introduction
 
+**Momark · 墨刻** is a web-based Markdown editor and rendering engine: write Markdown on the left, see the result on the right, and the same content looks identical in a blog, a docs site or any front-end page.
+
+The editor offers four views — **Edit / WYSIWYG / Split / Preview** — with a toolbar, outline sidebar, draggable three-column layout and synced split scrolling, plus paste / drag upload, 6 skins and 8 code color themes. The renderer ships GFM extensions, KaTeX, Mermaid, ECharts, Graphviz, abc notation, draw.io and file-card previews.
+
+One core, three integration surfaces: **blog admin editor**, **front-end article rendering**, **pure JS SDK**. Use it as a Vue 3 component, Web Component, iframe or build-time SSR; `langs`, `drawio`, `abcjs` and other assets ship with the package, so it works fully offline.
+
+---
+
+## Background
+
+When building my own blog system [RainyNext](https://github.com/sirvffg/RainyNest), I first tried Vditor and Tencent's Cherry Markdown, but neither felt right: Vditor's mobile experience was mediocre and its syntax support limited; Cherry had richer syntax but too few editing modes. So I built Momark — a web Markdown editor that closes both gaps: usable on mobile, broader syntax coverage, and four views (edit, WYSIWYG, split, preview).
+
+I also hope it gives the Markdown editor ecosystem one more choice, and makes editing and presenting text a little smoother for you.
+
+---
 ## Features
 
 | Area | Capability |
@@ -42,7 +58,7 @@
 | Math and diagrams | KaTeX inline and block formulas, lazy-loaded Mermaid flowcharts and sequence diagrams, ECharts, Graphviz, abc notation |
 | draw.io | Opens a localized draw.io editor from the toolbar and stores diagrams as PNG thumbnail + `data-xml` inside Markdown; click to edit again, legacy `drawio` code blocks still render |
 | Reading enhancements | Image lightbox, footnote jump and back link, TOC highlighting, reading progress |
-| Editor | Toolbar, outline sidebar, draggable three-column layout, synced split scrolling, paste / drag upload, edit / WYSIWYG / split / preview views (UI layout inspired by Sujian; WYSIWYG rhythm aligned with Vditor; float menu, theme menu, formula panel and TOC scroll-spy modeled on Cherry) |
+| Editor | Toolbar, outline sidebar, draggable three-column layout, synced split scrolling, paste / drag upload, edit / WYSIWYG / split / preview views, empty-line float menu, theme menu, formula panel, TOC scroll-spy (UI layout inspired by Sujian; WYSIWYG rhythm aligned with Vditor; float menu, theme menu, formula panel and TOC scroll-spy modeled on Cherry) |
 | Theming | 6 built-in editor skins (Light, Dark, Mist, Sakura, Fresh, Eye-care; synced with `theme`) and 8 light/dark code theme pairs; `--momark-*` CSS variables for reading colors, radii and shadows |
 | Integrations | Vue 3 component, Web Component, iframe, server-side rendering, script SDK |
 
@@ -69,6 +85,15 @@
 
 </details>
 
+## Stress Test
+
+A **144,171-line** document still edits, scrolls and stays in sync in both the split and WYSIWYG views. This is close to the limit; results depend on CPU and browser performance and are for reference only.
+
+<p align="center">
+  <img src="./assets/test.png" width="49%" alt="Split view with a very long document" />
+  <img src="./assets/test_see.png" width="49%" alt="WYSIWYG view with a very long document" />
+</p>
+
 ## Quick Start
 
 Requires Node.js 20.19+.
@@ -85,22 +110,12 @@ Build commands:
 | Command | Output |
 | --- | --- |
 | `npm run build` | Demo site → `apps/playground/dist` |
+| `npm run build:core` | Core → `packages/core/dist` |
 | `npm run build:sdk` | Front-end SDK → `packages/sdk/dist` |
 | `npm run build:editor` | Editor → `packages/editor/dist` |
 | `npm run demo:ssr` | Build-time core + SSR example output |
 
-## Repository Layout
-
-```
-packages/
-  core/       Parsing core: markdown-it plugins, Shiki, KaTeX, Mermaid, DOMPurify
-  theme/      aemeath.css (reading), momark.css (editor)
-  editor/     Vue 3 editor and Web Component entry
-  sdk/        Front-end SDK: scans and renders [data-momark]
-apps/
-  playground/ Demo site, iframe embed page and dev environment
-build.ps1     One-shot build and GitHub Release packaging
-```
+Release packaging (Windows): `powershell -ExecutionPolicy Bypass -File .\build.ps1`. Outputs land in `release/`: four zips (demo / SDK / editor / complete) plus the npm tarballs under `release/npm/` — `momark-core-*.tgz`, `momark-theme-*.tgz`, `momark-sdk-*.tgz`, `momark-editor-*.tgz` — ready to install or publish in the order core → theme → sdk → editor.
 
 ## Integrations
 
@@ -119,80 +134,17 @@ Pick an entry point by scenario; all parameters, startup loading and save config
 
 The docs cover build artifacts and deployment requirements, props / attributes / postMessage, `saveFormat` (`md` / `html` / `htmlBody`), `upload` with six file kinds, loading Markdown at startup, `options` overrides, CSS variables and localStorage keys.
 
-> One rule: the editor only edits Markdown, so `markdown` must always be persisted; `html` / `htmlBody` are presentation outputs.
+## Author
 
-## Render Options
-
-`createMomark(options)` sets instance defaults, while `render(source, override)` overrides them per call:
-
-```ts
-const momark = await getMomark({ breaks: true })
-const { html, toc, stats } = await momark.render(markdown, {
-  codeTheme: { light: 'catppuccin-latte', dark: 'catppuccin-mocha' },
-  mermaidTheme: { light: 'forest', dark: 'dark' }
-})
-```
-
-See the [full option table](./Momark-Deployment-and-Configuration.md#73-all-momarkoptions) for security policy, diagram assets, draw.io directory and syntax switches. Common code themes: `github-*`, `min-*`, `vitesse-*`, `one-*`, `nord`, `dracula`, `catppuccin-*`, `solarized-*`, `everforest-*`, `tokyo-night`, `snazzy-light`; unknown themes fall back to GitHub with a warning.
-
-## Build and Release
-
-On Windows, run:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\build.ps1
-```
-
-The script builds playground / core / SDK / editor and produces a flat release directory:
-
-```
-release/
-  momark-demo-v0.1.0.zip        Demo site (playground + shared assets + start script)
-  momark-sdk-v0.1.0.zip         SDK renderer
-  momark-editor-v0.1.0.zip      Admin editor
-  momark-v0.1.0.zip             Everything merged (flat layout)
-    index.html / embed.html / assets/   Demo site (relative paths, portable)
-    momark.js / momark.css              SDK renderer
-    momark-editor.js / .css             Admin editor (standalone, Vue bundled)
-    index.js / index.css                Admin editor (npm build, Vue external)
-    langs/                              Full renderer chunks (languages + themes); editor shares language chunks
-    drawio/                             Shared
-    start-demo.bat / serve.mjs          One-click local server + demo
-  npm/
-    momark-core-0.1.0.tgz        @momark/core
-    momark-theme-0.1.0.tgz       @momark/theme
-    momark-sdk-0.1.0.tgz         @momark/sdk
-    momark-editor-0.1.0.tgz      @momark/editor
-```
-
-The zips can be attached to a GitHub Release; the four npm tarballs can be installed directly (`npm i ./release/npm/momark-editor-0.1.0.tgz`) or published in order: core → theme → sdk → editor. Options:
-
-- `-SkipBuild`: repackage existing artifacts without building
-- `-SkipInstall`: do not auto-install when `node_modules` is missing
-- `-KeepStage`: keep the staging directory for debugging
-
-## Deployment Notes
-
-- The SDK and editor entries are **ESM**; load them with `<script type="module">`
-- Deploy `langs/` alongside the main JS: the renderer loads language and Shiki theme chunks from it, while the editor shares the language chunks and keeps its theme chunks in `assets/`. A missing chunk falls back for that language or theme
-- The editor bundles draw.io: keep `drawio/` next to `momark-editor.js`, or override with `options.drawioBaseUrl`
-- The renderer needs a reachable drawio directory (default `/drawio`), otherwise diagrams degrade to source code
-- Opening `index.html` via `file://` shows a blank page (ES Modules are blocked); use `start-demo.bat` or a local server
-
-## Theming
-
-Every color is a CSS variable; override it on any ancestor selector:
-
-```css
-:root {
-  --momark-primary: oklch(0.62 0.14 280);
-  --momark-radius: 20px;
-}
-```
+Xia Yu · [auxa.cn](https://auxa.cn)
 
 ## Acknowledgements
 
-- Rendering style is inspired by [Aemeath](https://github.com/Jarvis0227/Aemeath). The admin editor, front end and SDK share the same parser and styles, so what you see while editing is what readers get.
+- Rendering style inspired by 朝朝听雨's [Aemeath](https://github.com/Jarvis0227/Aemeath), [blog](https://rainzt.cn/)
+- UI polish by 小曦, [blog](https://xiaoxi.ac.cn/)
+- Editor UI reference: [Sujian · Markdown editor](https://github.com/fishpond-studio/sujian)
+- Some Markdown syntax reference: [Tencent Cherry Markdown](https://github.com/Tencent/cherry-markdown)
+- WYSIWYG block rendering reference: [Vditor](https://github.com/Vanessa219/vditor)
 
 ## License & Commercial Licensing
 
