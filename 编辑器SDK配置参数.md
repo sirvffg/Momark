@@ -22,14 +22,15 @@
 | 参数 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
 | `modelValue` | `string` | `''` | Markdown 原文，配合 `v-model` 双向绑定 |
-| `theme` | `'light' \| 'dark' \| 'auto'` | `'auto'` | `auto` 跟随系统 `prefers-color-scheme` |
+| `theme` | `'light' \| 'dark' \| 'auto'` | `'auto'` | `auto` 跟随系统 `prefers-color-scheme`；切换时联动编辑器皮肤 |
 | `title` | `string` | `''` | 文稿标题；未传或为空时标题栏中间留空 |
 | `placeholder` | `string` | `'从这里开始书写…'` | 编辑区为空时的占位文案 |
 | `upload` | `(file: File, kind: MomarkUploadKind) => Promise<string> \| string` | `undefined` | 文件上传适配器，返回可写入 Markdown 的 URL |
-| `saveFormat` | `'md' \| 'html' \| 'both'` | `'md'` | 点保存时回传的内容：仅 Markdown / 仅渲染后的 HTML / 两者都回传 |
-| `htmlMode` | `'single' \| 'sdk' \| 'both'` | `'both'` | HTML 生成方式：单文件烘焙 / 仅待增强片段 / 两者都给 |
+| `saveFormat` | `'md' \| 'html' \| 'htmlBody'` | `'md'` | 点保存时回传的内容：仅 markdown / 附带单文件 html / 附带待增强 htmlBody |
 | `options` | `Partial<MomarkOptions>` | `undefined` | 覆盖预览与导出的渲染参数：安全策略、代码主题、图表资源地址、drawio 目录等 |
 | `defaultMode` | `'edit' \| 'wysiwyg' \| 'split' \| 'preview'` | `'split'` | 首屏视图模式 |
+
+`theme` 同时驱动编辑器皮肤：切到 `dark` 会自动选中「暗黑」皮肤，回到浅色会自动回到「亮色」。侧栏「主题」菜单始终提供全部 6 套皮肤，可随时手动改选。
 
 `MomarkUploadKind` 取值：
 
@@ -50,15 +51,15 @@
 | --- | --- | --- |
 | `update:modelValue` | `(markdown: string)` | 内容变化，`v-model` 使用 |
 | `change` | `(markdown: string)` | 内容变化，便于监听 |
-| `save` | `{ id: string; title: string; markdown: string; html?: string; htmlBody?: string }` | 点击保存；`saveFormat` 含 `html` 时附带 `html` / `htmlBody`。未传 `title` 时回落为 `Momark` |
+| `save` | `{ id: string; title: string; markdown: string; html?: string; htmlBody?: string }` | 点击保存；`saveFormat` 为 `html` 时附带 `html`，为 `htmlBody` 时附带 `htmlBody`。未传 `title` 时回落为 `Momark` |
 
 `saveFormat` 取值：
 
 | 值 | `save` 回调内容 | 说明 |
 | --- | --- | --- |
 | `md` | `markdown` | 默认，立即回调，不做额外渲染 |
-| `html` | `markdown` + HTML | 先把正文渲染成 HTML，再回调；具体给哪些 HTML 字段由 `htmlMode` 决定 |
-| `both` | `markdown` + HTML | 同上，Markdown 和 HTML 一起拿到 |
+| `html` | `markdown` + `html` | 单文件 HTML，图表已烘焙成图片，可直接另存打开 |
+| `htmlBody` | `markdown` + `htmlBody` | 仅正文片段，图表保留占位，跳过烘焙，存库后由前台 SDK 渲染 |
 
 `html` 与 `htmlBody` 的区别：
 
@@ -67,17 +68,9 @@
 | `html` | 带内联样式、图表已静态化为图片的完整文档 | 直接另存为 `.html`、邮件 / 归档 |
 | `htmlBody` | 仅正文片段（不含 `<html>`、样式），图表保留占位结构 | 存库后前台用 `@momark/sdk` 的 `enhance` 挂载图表 |
 
-`htmlMode` 取值：
+示例：存库走 SDK 渲染时配 `save-format="htmlBody"`，一次拿到 `markdown` + `htmlBody`；需要归档文件时用 `save-format="html"` 或直接点工具栏的「导出 → HTML」。
 
-| 值 | 返回字段 | 说明 |
-| --- | --- | --- |
-| `single` | `html` | 单一导出：只给图表已烘焙成图片的单文件文档，不返回 `htmlBody` |
-| `sdk` | `htmlBody` | 只给待增强的正文片段，跳过图表烘焙，速度最快，适合存库 + 前台 SDK 渲染 |
-| `both` | `html` + `htmlBody` | 默认，两种都给，代价是多一次烘焙渲染 |
-
-示例：存库走 SDK 渲染时配 `save-format="both" html-mode="sdk"`，一次拿到 `markdown` + `htmlBody`；需要归档文件时用 `html-mode="single"` 或直接点工具栏的「导出 → HTML」。
-
-落库建议：`markdown` 必须保存（它是编辑器的唯一可编辑源，下次启动靠它回填）；`html` / `htmlBody` 属于展示产物，按 `htmlMode` 选择即可，缺失不影响再次编辑。
+落库建议：`markdown` 必须保存（它是编辑器的唯一可编辑源，下次启动靠它回填）；`html` / `htmlBody` 属于展示产物，二选一即可，缺失不影响再次编辑。
 
 ### 2.3 示例
 
@@ -111,7 +104,7 @@ function save(payload: { id: string; title: string; markdown: string; htmlBody?:
     theme="auto"
     title="我的草稿"
     placeholder="写点什么…"
-    save-format="both"
+    save-format="htmlBody"
     :upload="upload"
     @save="save"
   />
@@ -124,15 +117,14 @@ function save(payload: { id: string; title: string; markdown: string; htmlBody?:
 
 ### 3.1 attributes
 
-只监听这六个属性，改动后实时生效：
+只监听这五个属性，改动后实时生效：
 
 | 属性 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
 | `value` | `string` | `''` | Markdown 原文（等价的初始化方式） |
-| `theme` | `'light' \| 'dark' \| 'auto'` | `'auto'` | 主题 |
+| `theme` | `'light' \| 'dark' \| 'auto'` | `'auto'` | 主题，同时联动编辑器皮肤 |
 | `title` | `string` | `''` | 标题栏文案 |
-| `save-format` | `'md' \| 'html' \| 'both'` | `'md'` | 保存时回传的内容格式 |
-| `html-mode` | `'single' \| 'sdk' \| 'both'` | `'both'` | HTML 生成方式 |
+| `save-format` | `'md' \| 'html' \| 'htmlBody'` | `'md'` | 保存时回传的内容格式 |
 | `default-mode` | `'edit' \| 'wysiwyg' \| 'split' \| 'preview'` | `'split'` | 首屏视图模式 |
 
 `placeholder` 不能通过 attribute 设置，使用组件默认值。
@@ -142,8 +134,7 @@ function save(payload: { id: string; title: string; markdown: string; htmlBody?:
 | 属性 | 类型 | 说明 |
 | --- | --- | --- |
 | `uploadFile` | `(file: File, kind: MomarkUploadKind) => Promise<string> \| string` | 注入上传实现，同 Vue 的 `upload` |
-| `saveFormat` | `'md' \| 'html' \| 'both'` | 保存格式，等价于 `save-format` attribute |
-| `htmlMode` | `'single' \| 'sdk' \| 'both'` | HTML 生成方式，等价于 `html-mode` attribute |
+| `saveFormat` | `'md' \| 'html' \| 'htmlBody'` | 保存格式，等价于 `save-format` attribute |
 | `renderOptions` | `Partial<MomarkOptions>` | 渲染参数覆盖，等价于 Vue 的 `options`；`default-mode` 同理可由 attribute 设置 |
 
 ### 3.3 事件
@@ -192,11 +183,10 @@ function save(payload: { id: string; title: string; markdown: string; htmlBody?:
 
 | 消息 | payload | 说明 |
 | --- | --- | --- |
-| `momark:init` | `{ markdown: string; theme: 'light' \| 'dark'; saveFormat?: 'md' \| 'html' \| 'both'; htmlMode?: 'single' \| 'sdk' \| 'both'; defaultMode?: MomarkViewMode; options?: MomarkOptions }` | 初始化内容、主题、保存配置与渲染参数 |
+| `momark:init` | `{ markdown: string; theme: 'light' \| 'dark'; saveFormat?: 'md' \| 'html' \| 'htmlBody'; defaultMode?: MomarkViewMode; options?: MomarkOptions }` | 初始化内容、主题、保存配置与渲染参数 |
 | `momark:setValue` | `{ markdown: string }` | 外部改写内容 |
 | `momark:setTheme` | `{ theme: 'light' \| 'dark' }` | 切换主题 |
-| `momark:setSaveFormat` | `{ saveFormat: 'md' \| 'html' \| 'both' }` | 运行时切换保存格式 |
-| `momark:setHtmlMode` | `{ htmlMode: 'single' \| 'sdk' \| 'both' }` | 运行时切换 HTML 生成方式 |
+| `momark:setSaveFormat` | `{ saveFormat: 'md' \| 'html' \| 'htmlBody' }` | 运行时切换保存格式 |
 | `momark:upload-result` | `{ url: string }` 或 `{ error: string }` | 回传上传结果，`requestId` 必须与请求一致 |
 
 ### 4.2 iframe → 宿主
@@ -242,13 +232,13 @@ onMounted(async () => {
 </script>
 
 <template>
-  <MomarkEditor v-if="loaded" v-model="markdown" :title="title" save-format="both" html-mode="sdk" />
+  <MomarkEditor v-if="loaded" v-model="markdown" :title="title" save-format="htmlBody" />
 </template>
 ```
 
 ```html
 <!-- Web Component -->
-<momark-editor id="editor" save-format="both" html-mode="sdk"></momark-editor>
+<momark-editor id="editor" save-format="htmlBody"></momark-editor>
 <script type="module">
   const post = await fetch('/api/posts/1').then((r) => r.json())
   const editor = document.getElementById('editor')
@@ -264,8 +254,7 @@ iframe.contentWindow.postMessage({
   payload: {
     markdown: post.markdown,
     theme: 'light',
-    saveFormat: 'both',
-    htmlMode: 'sdk'
+    saveFormat: 'htmlBody'
   }
 }, '*')
 ```
@@ -274,7 +263,7 @@ iframe.contentWindow.postMessage({
 
 - `modelValue` 是受控属性：文章加载完成后再赋值会覆盖编辑器里当前内容，所以只在首次加载完成后赋值，别在用户编辑期间回写。
 - 标题通过 `title` 传入；不传时标题栏中间留空。
-- 保存落库时 `markdown` 必存，`html` / `htmlBody` 按 `htmlMode` 决定，详见上一节的保存配置。
+- 保存落库时 `markdown` 必存，`html` / `htmlBody` 按 `saveFormat` 决定，详见上一节的保存配置。
 
 ---
 
@@ -450,6 +439,8 @@ await render('#article', '# 标题\n\n正文', {
 | `--momark-sans` / `--momark-serif` / `--momark-mono` | 字体栈 |
 
 亮 / 暗两套值分别定义在 `:root` 与 `[data-theme="dark"]` 下。
+
+编辑器皮肤共 6 套：亮色、暗黑、晨雾、樱云、清新、护眼，由侧栏「主题」菜单切换，并随 `theme` 明暗自动联动（暗色 → 暗黑，浅色 → 亮色），切换偏好写入 localStorage `momark-editor-theme`。
 
 ---
 

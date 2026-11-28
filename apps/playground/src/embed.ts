@@ -1,7 +1,6 @@
 import { createApp, h, nextTick, ref, watch } from 'vue'
 import { MomarkEditor } from '@momark/editor'
 import type {
-  MomarkHtmlMode,
   MomarkSaveFormat,
   MomarkSavePayload,
   MomarkUploadHandler
@@ -12,17 +11,12 @@ type Theme = 'light' | 'dark'
 const markdown = ref('')
 const theme = ref<Theme>('light')
 const saveFormat = ref<MomarkSaveFormat>('md')
-const htmlMode = ref<MomarkHtmlMode>('both')
 const defaultMode = ref<'edit' | 'wysiwyg' | 'split' | 'preview'>('split')
 const renderOptions = ref<Record<string, unknown> | undefined>()
 const uploadTimeout = 30_000
 
 function toSaveFormat(value: unknown): MomarkSaveFormat {
-  return value === 'html' || value === 'both' ? value : 'md'
-}
-
-function toHtmlMode(value: unknown): MomarkHtmlMode {
-  return value === 'single' || value === 'sdk' ? value : 'both'
+  return value === 'html' || value === 'htmlBody' ? value : 'md'
 }
 
 let lastInbound = ''
@@ -69,15 +63,11 @@ window.addEventListener('message', (event) => {
       applyValue(String(data.payload?.markdown ?? ''))
       theme.value = data.payload?.theme === 'dark' ? 'dark' : 'light'
       saveFormat.value = toSaveFormat(data.payload?.saveFormat)
-      htmlMode.value = toHtmlMode(data.payload?.htmlMode)
       if (data.payload?.defaultMode) defaultMode.value = data.payload.defaultMode
       if (data.payload?.options) renderOptions.value = data.payload.options
       break
     case 'momark:setSaveFormat':
       saveFormat.value = toSaveFormat(data.payload?.saveFormat)
-      break
-    case 'momark:setHtmlMode':
-      htmlMode.value = toHtmlMode(data.payload?.htmlMode)
       break
     case 'momark:setValue':
       applyValue(String(data.payload?.markdown ?? ''))
@@ -110,7 +100,6 @@ const app = createApp({
         persist: false,
         upload,
         saveFormat: saveFormat.value,
-        htmlMode: htmlMode.value,
         defaultMode: defaultMode.value,
         options: renderOptions.value as never,
         'onUpdate:modelValue': (value: string) => {

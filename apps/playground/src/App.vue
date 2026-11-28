@@ -207,38 +207,47 @@ const snippets = [
     id: 'vue',
     tag: '后台编辑器',
     title: 'Vue 3 组件',
-    hint: 'v-model 绑定 Markdown，保存事件交给你的后台接口。',
+    hint: 'v-model 回填 Markdown；save 事件同时拿到 htmlBody，存库后前台交给 SDK 渲染。',
     code: `<script setup lang="ts">
 import { ref } from 'vue'
 import { MomarkEditor } from '@momark/editor'
 
-const markdown = ref('# 开始书写')
+const markdown = ref(post.markdown)   // 启动时用接口数据回填
+const title = ref(post.title)
 
-function save(payload: { markdown: string }) {
-  return fetch('/admin/api/posts', {
+function save(payload: { markdown: string; htmlBody?: string }) {
+  return fetch('/admin/api/posts/1', {
     method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload)
   })
 }
 ${'</' + 'script>'}
 
 <template>
-  <MomarkEditor v-model="markdown" theme="auto" @save="save" />
+  <MomarkEditor
+    v-model="markdown"
+    :title="title"
+    save-format="htmlBody"
+    theme="auto"
+    @save="save"
+  />
 </template>`
   },
   {
     id: 'element',
     tag: '脚本接入',
     title: 'Web Component',
-    hint: 'PHP / Java 后台把 js、css 和 langs 目录一起部署，用 <momark-editor> 挂载。',
+    hint: 'PHP / Java 后台把 js、css 和 langs 目录一起部署，save-format 决定保存时回传哪种 HTML。',
     code: `<link rel="stylesheet" href="/momark/momark-editor.css">
 <script type="module" src="/momark/momark-editor.js"><${'/'}script>
 
-<momark-editor id="editor" theme="auto" style="height:680px"></momark-editor>
+<momark-editor id="editor" theme="auto" save-format="htmlBody" style="height:680px"></momark-editor>
 
 <script type="module">
 const editor = document.getElementById('editor')
-editor.setAttribute('value', markdown)
+editor.setAttribute('title', post.title)
+editor.setAttribute('value', post.markdown)
 
 editor.uploadFile = async (file, kind) => {
   const form = new FormData()
@@ -249,9 +258,11 @@ editor.uploadFile = async (file, kind) => {
 }
 
 editor.addEventListener('momark:save', (event) => {
-  fetch('/api/posts/1/markdown', {
+  // event.detail = { id, title, markdown, htmlBody }
+  fetch('/api/posts/1', {
     method: 'PUT',
-    body: event.detail.markdown
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(event.detail)
   })
 })
 ${'</' + 'script>'}`
@@ -287,7 +298,7 @@ res.send(\`<article class="momark-prose">\${html}</article>\`)`
     id: 'iframe',
     tag: 'iframe 嵌入',
     title: '跨框架隔离',
-    hint: '编辑器放在独立页面里，postMessage 双向同步，适合 React / PHP 等后台。',
+    hint: '编辑器放在独立页面里，postMessage 双向同步；init 可指定 saveFormat，保存结果原样回传。',
     code: `<iframe src="/momark/embed.html"></iframe>
 
 <script>
@@ -298,11 +309,11 @@ window.addEventListener('message', (event) => {
   if (event.data.type === 'momark:ready') {
     frame.contentWindow.postMessage({
       type: 'momark:init',
-      payload: { markdown, theme: 'light' }
+      payload: { markdown, theme: 'light', saveFormat: 'htmlBody' }
     }, '*')
   }
-  if (event.data.type === 'momark:change') {
-    saveDraft(event.data.payload.markdown)
+  if (event.data.type === 'momark:save') {
+    savePost(event.data.payload) // { markdown, htmlBody }
   }
 })
 ${'</' + 'script>'}`
@@ -672,6 +683,7 @@ onBeforeUnmount(() => {
 }
 
 .integrate-stage {
+  box-sizing: border-box;
   width: 100%;
   max-width: 980px;
   margin: 0 auto;
@@ -917,6 +929,10 @@ onBeforeUnmount(() => {
     padding: 8px 12px;
   }
   .render-theme-bar__hint { display: none; }
+  .integrate-stage { padding: 12px 10px 60px; }
+  .stage-intro { margin-bottom: 14px; font-size: 13px; }
+  .snippet__head { flex-wrap: wrap; gap: 8px; padding: 14px 14px 10px; }
+  .snippet__code { padding: 14px; font-size: 12px; }
   .momark-toc {
     padding: 16px;
     border-radius: 14px;

@@ -8,7 +8,6 @@ export type { MomarkEnhanceOptions, MomarkOptions } from '@momark/core'
 export type {
   MomarkDocument,
   MomarkEditorProps,
-  MomarkHtmlMode,
   MomarkSaveFormat,
   MomarkSavePayload,
   MomarkUploadHandler,

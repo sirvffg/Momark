@@ -950,7 +950,6 @@ import ColorPicker from './ColorPicker.vue'
 import Toc from './Toc.vue'
 import type {
   MomarkDocument,
-  MomarkHtmlMode,
   MomarkSaveFormat,
   MomarkUploadHandler,
   MomarkUploadKind,
@@ -966,8 +965,9 @@ const props = defineProps({
   placeholder: { type: String, default: '从这里开始书写…' },
   upload: { type: Function as PropType<MomarkUploadHandler>, default: undefined },
   saveFormat: { type: String as PropType<MomarkSaveFormat>, default: 'md' },
-  htmlMode: { type: String as PropType<MomarkHtmlMode>, default: 'both' },
-  options: { type: Object as PropType<Partial<MomarkOptions>>, default: undefined }
+  options: { type: Object as PropType<Partial<MomarkOptions>>, default: undefined },
+  /** 文档明暗，用于让编辑器皮肤与主题保持一致 */
+  theme: { type: String as PropType<'light' | 'dark'>, default: 'light' }
 })
 
 const emit = defineEmits([
@@ -1481,6 +1481,19 @@ function readEditorTheme(): string {
 
 const editorTheme = ref(readEditorTheme())
 const themeMenuOpen = ref(false)
+
+/** 主题切换时皮肤跟着换：暗黑对应暗黑皮肤，回到浅色则回亮色皮肤；菜单里六套皮肤始终可选 */
+watch(
+  () => props.theme,
+  (theme, prev) => {
+    if (theme === 'dark') {
+      editorTheme.value = 'dark'
+      return
+    }
+    if (prev === 'dark' || editorTheme.value === 'dark') editorTheme.value = 'default'
+  },
+  { immediate: true }
+)
 
 function toggleThemeMenu(): void {
   themeMenuOpen.value = !themeMenuOpen.value
@@ -3917,28 +3930,22 @@ async function exportHtml(): Promise<void> {
 
 /* ---------- 保存 ---------- */
 
-/** 按 saveFormat + htmlMode 决定保存回调里带哪些内容 */
+/** 按 saveFormat 决定保存回调内容；markdown 始终回传 */
 async function handleSave(): Promise<void> {
   const format = props.saveFormat
-  if (format !== 'html' && format !== 'both') {
+  if (format === 'md') {
     emit('save', { markdown: props.doc.content })
     return
   }
-  const mode = props.htmlMode
-  statusText.value = mode === 'sdk' ? '正在生成 HTML 片段…' : '正在生成 HTML…'
+  statusText.value = format === 'htmlBody' ? '正在生成 HTML 片段…' : '正在生成 HTML…'
   try {
-    if (mode === 'sdk') {
-      // 单一模式：只出待增强的正文片段，跳过图表烘焙，保存更快
+    if (format === 'htmlBody') {
+      // 只渲染正文，跳过图表烘焙：存库后交给前台 SDK 的 enhance 挂载图表
       const { htmlBody } = await renderHtmlBody()
       emit('save', { markdown: props.doc.content, htmlBody })
     } else {
-      const { html, htmlBody } = await buildExportHtml(currentExportTheme())
-      emit(
-        'save',
-        mode === 'single'
-          ? { markdown: props.doc.content, html }
-          : { markdown: props.doc.content, html, htmlBody }
-      )
+      const { html } = await buildExportHtml(currentExportTheme())
+      emit('save', { markdown: props.doc.content, html })
     }
     statusText.value = '已保存'
   } catch {
