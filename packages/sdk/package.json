@@ -2,9 +2,26 @@
   "name": "@momark/sdk",
   "version": "0.1.0",
   "private": false,
+  "description": "Momark 前台渲染 SDK：自动扫描 [data-momark] 并渲染 Markdown",
   "license": "AGPL-3.0-or-later",
   "type": "module",
   "main": "./dist/momark.js",
+  "module": "./dist/momark.js",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "import": "./dist/momark.js"
+    },
+    "./momark.css": "./dist/momark.css"
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "build": "vite build"
   },

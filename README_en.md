@@ -1,17 +1,26 @@
 <p align="center">
-  <img src="https://img.shields.io/badge/Momark-Markdown%20Engine-6b7cff?style=for-the-badge" alt="Momark" />
+  <img src="https://img.shields.io/badge/Momark-%E5%A2%A8%E5%88%BB-6b7cff?style=for-the-badge" alt="Momark 墨刻" />
 </p>
 
-<h1 align="center">Momark</h1>
+<h1 align="center">Momark · 墨刻</h1>
+
+<p align="center">
+  <b>Markdown Editor &amp; Rendering Engine</b>
+</p>
+
+<p align="center">
+  Editing and rendering, always in sync.
+</p>
 
 <p align="center">
   One core, three integration surfaces: a <b>blog admin editor</b>, <b>front-end article rendering</b>, and a <b>pure JS SDK</b>.
 </p>
 
 <p align="center">
-  <a href="./Momark-Editor-SDK-Configuration.md">Documentation</a> ·
-  <a href="./README.md">中文 README</a> ·
-  <a href="./编辑器SDK配置参数.md">中文文档</a>
+  <img src="https://img.shields.io/badge/English%20README-8b949e?style=flat-square" alt="English README (current)" height="20" /> ·
+  <a href="./README.md"><img src="https://img.shields.io/badge/%E4%B8%AD%E6%96%87%20README-6b7cff?style=flat-square" alt="中文 README" height="20" /></a> ·
+  <a href="./Momark-Deployment-and-Configuration.md"><img src="https://img.shields.io/badge/Deployment%20%26%20Configuration-6b7cff?style=flat-square" alt="Deployment & Configuration" height="20" /></a> ·
+  <a href="./Momark部署与配置.md"><img src="https://img.shields.io/badge/%E9%83%A8%E7%BD%B2%E4%B8%8E%E9%85%8D%E7%BD%AE-6b7cff?style=flat-square" alt="中文部署与配置" height="20" /></a>
 </p>
 
 <p align="center">
@@ -21,8 +30,6 @@
   <img src="https://img.shields.io/badge/skins-6-8a2be2.svg" alt="Skins" />
   <img src="https://img.shields.io/badge/code%20themes-8-8a2be2.svg" alt="Code themes" />
 </p>
-
-Rendering is inspired by [Aemeath](https://github.com/Jarvis0227/Aemeath). The admin editor, front end and SDK share the same parser and styles, so what you see while editing is what readers get.
 
 ---
 
@@ -35,9 +42,32 @@ Rendering is inspired by [Aemeath](https://github.com/Jarvis0227/Aemeath). The a
 | Math and diagrams | KaTeX inline and block formulas, lazy-loaded Mermaid flowcharts and sequence diagrams, ECharts, Graphviz, abc notation |
 | draw.io | Opens a localized draw.io editor from the toolbar and stores diagrams as PNG thumbnail + `data-xml` inside Markdown; click to edit again, legacy `drawio` code blocks still render |
 | Reading enhancements | Image lightbox, footnote jump and back link, TOC highlighting, reading progress |
-| Editor | Vditor- / Cherry-style toolbar, outline sidebar, draggable three-column layout, synced split scrolling, paste / drag upload, edit / split / preview views |
+| Editor | Vditor- / Cherry-style toolbar, outline sidebar, draggable three-column layout, synced split scrolling, paste / drag upload, edit / WYSIWYG / split / preview views |
 | Theming | 6 built-in editor skins (Light, Dark, Mist, Sakura, Fresh, Eye-care; synced with `theme`) and 8 light/dark code theme pairs; `--momark-*` CSS variables for reading colors, radii and shadows |
 | Integrations | Vue 3 component, Web Component, iframe, server-side rendering, script SDK |
+
+## Screenshots
+
+<p align="center">
+  <img src="./assets/ScreenShot_computer_edit.png" width="49%" alt="Edit mode" />
+  <img src="./assets/ScreenShot_computer_see.png" width="49%" alt="WYSIWYG mode" />
+</p>
+<p align="center">
+  <img src="./assets/ScreenShot_computer_split-screen.png" width="49%" alt="Split mode" />
+  <img src="./assets/ScreenShot_computer_Preview.png" width="49%" alt="Preview mode" />
+</p>
+
+<details>
+<summary>Mobile screenshots</summary>
+
+<p align="center">
+  <img src="./assets/ScreenShot_phone_edit.png" width="24%" alt="Mobile edit mode" />
+  <img src="./assets/ScreenShot_phone_see.png" width="24%" alt="Mobile WYSIWYG mode" />
+  <img src="./assets/ScreenShot_phone_split-screen.png" width="24%" alt="Mobile split mode" />
+  <img src="./assets/ScreenShot_phone_Preview.png" width="24%" alt="Mobile preview mode" />
+</p>
+
+</details>
 
 ## Quick Start
 
@@ -84,10 +114,10 @@ Pick an entry point by scenario; all parameters, startup loading and save config
 | Read-only front end | `@momark/sdk` `render` / `[data-momark]` | Auto scanning, on-demand language loading |
 | Build-time HTML | `@momark/core` `render` | Templates or static files, zero front-end JS |
 
-- English docs: [Momark-Editor-SDK-Configuration.md](./Momark-Editor-SDK-Configuration.md)
-- 中文文档: [编辑器SDK配置参数.md](./编辑器SDK配置参数.md)
+- English docs: [Momark-Deployment-and-Configuration.md](./Momark-Deployment-and-Configuration.md)
+- 中文文档: [Momark部署与配置.md](./Momark部署与配置.md)
 
-The docs cover props / attributes / postMessage, `saveFormat` (`md` / `html` / `htmlBody`), `upload` with six file kinds, loading Markdown at startup, `options` overrides, CSS variables and localStorage keys.
+The docs cover build artifacts and deployment requirements, props / attributes / postMessage, `saveFormat` (`md` / `html` / `htmlBody`), `upload` with six file kinds, loading Markdown at startup, `options` overrides, CSS variables and localStorage keys.
 
 > One rule: the editor only edits Markdown, so `markdown` must always be persisted; `html` / `htmlBody` are presentation outputs.
 
@@ -103,7 +133,7 @@ const { html, toc, stats } = await momark.render(markdown, {
 })
 ```
 
-See the [full option table](./Momark-Editor-SDK-Configuration.md#73-all-momarkoptions) for security policy, diagram assets, draw.io directory and syntax switches. Common code themes: `github-*`, `min-*`, `vitesse-*`, `one-*`, `nord`, `dracula`, `catppuccin-*`, `solarized-*`, `everforest-*`, `tokyo-night`, `snazzy-light`; unknown themes fall back to GitHub with a warning.
+See the [full option table](./Momark-Deployment-and-Configuration.md#73-all-momarkoptions) for security policy, diagram assets, draw.io directory and syntax switches. Common code themes: `github-*`, `min-*`, `vitesse-*`, `one-*`, `nord`, `dracula`, `catppuccin-*`, `solarized-*`, `everforest-*`, `tokyo-night`, `snazzy-light`; unknown themes fall back to GitHub with a warning.
 
 ## Build and Release
 
@@ -113,21 +143,29 @@ On Windows, run:
 powershell -ExecutionPolicy Bypass -File .\build.ps1
 ```
 
-The script builds playground / SDK / editor and produces a flat release directory:
+The script builds playground / core / SDK / editor and produces a flat release directory:
 
 ```
 release/
-  momark-v0.1.0.zip
-    momark-v0.1.0/
-      index.html / embed.html / assets/   Demo site (relative paths, portable)
-      momark.js / momark.css              SDK renderer
-      momark-editor.js / .css             Admin editor
-      langs/                              Shared by editor and renderer
-      drawio/                             Shared
-      start-demo.bat / serve.mjs          One-click local server + demo
+  momark-demo-v0.1.0.zip        Demo site (playground + shared assets + start script)
+  momark-sdk-v0.1.0.zip         SDK renderer
+  momark-editor-v0.1.0.zip      Admin editor
+  momark-v0.1.0.zip             Everything merged (flat layout)
+    index.html / embed.html / assets/   Demo site (relative paths, portable)
+    momark.js / momark.css              SDK renderer
+    momark-editor.js / .css             Admin editor (standalone, Vue bundled)
+    index.js / index.css                Admin editor (npm build, Vue external)
+    langs/                              Full renderer chunks (languages + themes); editor shares language chunks
+    drawio/                             Shared
+    start-demo.bat / serve.mjs          One-click local server + demo
+  npm/
+    momark-core-0.1.0.tgz        @momark/core
+    momark-theme-0.1.0.tgz       @momark/theme
+    momark-sdk-0.1.0.tgz         @momark/sdk
+    momark-editor-0.1.0.tgz      @momark/editor
 ```
 
-The zip can be attached to a GitHub Release. Options:
+The zips can be attached to a GitHub Release; the four npm tarballs can be installed directly (`npm i ./release/npm/momark-editor-0.1.0.tgz`) or published in order: core → theme → sdk → editor. Options:
 
 - `-SkipBuild`: repackage existing artifacts without building
 - `-SkipInstall`: do not auto-install when `node_modules` is missing
@@ -136,7 +174,7 @@ The zip can be attached to a GitHub Release. Options:
 ## Deployment Notes
 
 - The SDK and editor entries are **ESM**; load them with `<script type="module">`
-- Deploy the `langs/` directory alongside the main JS. It holds both language chunks and Shiki theme chunks; a missing chunk falls back for that language or theme
+- Deploy `langs/` alongside the main JS: the renderer loads language and Shiki theme chunks from it, while the editor shares the language chunks and keeps its theme chunks in `assets/`. A missing chunk falls back for that language or theme
 - The editor bundles draw.io: keep `drawio/` next to `momark-editor.js`, or override with `options.drawioBaseUrl`
 - The renderer needs a reachable drawio directory (default `/drawio`), otherwise diagrams degrade to source code
 - Opening `index.html` via `file://` shows a blank page (ES Modules are blocked); use `start-demo.bat` or a local server
@@ -151,6 +189,10 @@ Every color is a CSS variable; override it on any ancestor selector:
   --momark-radius: 20px;
 }
 ```
+
+## Acknowledgements
+
+- Rendering style is inspired by [Aemeath](https://github.com/Jarvis0227/Aemeath). The admin editor, front end and SDK share the same parser and styles, so what you see while editing is what readers get.
 
 ## License & Commercial Licensing
 

@@ -126,6 +126,13 @@ watch(
   }
 )
 
+watch(
+  () => props.defaultMode,
+  (mode) => {
+    state.mode = mode
+  }
+)
+
 onMounted(() => {
   media = window.matchMedia('(prefers-color-scheme: dark)')
   syncSystemTheme()

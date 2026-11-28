@@ -1,10 +1,22 @@
-# Momark 编辑器 SDK 配置参数
+# Momark 部署与配置
 
-本文只讲「能配什么」，不涉及内部实现。按接入方式分成：Vue 组件、Web Component、iframe、前台渲染 SDK、CSS 变量。
+## 目录
+
+1. [接入方式一览](#s1)
+2. [Vue 组件参数](#s2)
+3. [Web Component 参数](#s3)
+4. [iframe 协议参数](#s4)
+5. [启动时导入 Markdown](#s5)
+6. [渲染参数覆盖](#s6)
+7. [前台渲染 SDK](#s7)
+8. [CSS 变量](#s8)
+9. [本地持久化键](#s9)
+10. [部署要求](#s10)
+11. [快速选型建议](#s11)
 
 ---
 
-## 1. 接入方式一览
+## <a name="s1"></a>1. 接入方式一览
 
 | 接入方式 | 适用场景 | 对外入口 |
 | --- | --- | --- |
@@ -15,7 +27,7 @@
 
 ---
 
-## 2. Vue 组件参数（`<MomarkEditor>`）
+## <a name="s2"></a>2. Vue 组件参数（`<MomarkEditor>`）
 
 ### 2.1 props
 
@@ -113,7 +125,7 @@ function save(payload: { id: string; title: string; markdown: string; htmlBody?:
 
 ---
 
-## 3. Web Component 参数（`<momark-editor>`）
+## <a name="s3"></a>3. Web Component 参数（`<momark-editor>`）
 
 ### 3.1 attributes
 
@@ -175,7 +187,7 @@ function save(payload: { id: string; title: string; markdown: string; htmlBody?:
 
 ---
 
-## 4. iframe 协议参数
+## <a name="s4"></a>4. iframe 协议参数
 
 编辑器跑在独立页面里，宿主与 iframe 通过 postMessage 通信。
 
@@ -193,7 +205,7 @@ function save(payload: { id: string; title: string; markdown: string; htmlBody?:
 
 | 消息 | payload | 说明 |
 | --- | --- | --- |
-| `momark:ready` | 无 | 编辑器就绪 |
+| `momark:ready` | `{ version: string }` | 编辑器就绪 |
 | `momark:change` | `{ markdown: string }` | 内容变化 |
 | `momark:save` | `{ id: string; title: string; markdown: string; html?: string; htmlBody?: string }` | 保存 |
 | `momark:upload-request` | `{ file: File; kind: MomarkUploadKind; name: string; size: number; type: string }` | 请求宿主上传，宿主需用同一 `requestId` 回 `momark:upload-result` |
@@ -202,7 +214,7 @@ function save(payload: { id: string; title: string; markdown: string; htmlBody?:
 
 ---
 
-## 5. 启动时导入 Markdown
+## <a name="s5"></a>5. 启动时导入 Markdown
 
 编辑器只编辑 Markdown，`modelValue` / `value` 就是文稿源内容，没有「从 HTML 还原成 Markdown」的入口。因此持久化时必须同时保存 `markdown`，HTML 只是展示产物。
 
@@ -267,13 +279,13 @@ iframe.contentWindow.postMessage({
 
 ---
 
-## 6. 渲染参数覆盖（`options` / `defaultMode`）
+## <a name="s6"></a>6. 渲染参数覆盖（`options` / `defaultMode`）
 
 原先写死的配置现在都能由接入方覆盖。`options` 的字段与 `MomarkOptions` 完全一致，会合并进预览、所见模式、导出和保存的每一次渲染。
 
 | 项目 | 配置方式 | 默认值 |
 | --- | --- | --- |
-| 预览渲染安全策略 | `options.allowHtml` / `options.htmlWhiteList` | `true` / `['style', 'iframe']` |
+| 预览渲染安全策略 | `options.allowHtml` / `options.htmlWhiteList` | `true` / `['style', 'iframe']`（编辑器内默认；`@momark/core` 与 SDK 默认 `[]`） |
 | 首屏视图模式 | `defaultMode`（独立 prop，不在 `options` 里） | `split` |
 | 代码主题 | `options.codeTheme = { light, dark }` | 工具栏本地偏好优先；从未选过时用 `github` 对 |
 | 图表 / 文件预览资源 | `options.abcjsUrl`、`graphvizUrl`、`echartsUrl`、`jszipUrl`、`docxPreviewUrl`、`xlsxUrl`、`pptxPreviewUrl` | 包内固定地址 |
@@ -302,7 +314,7 @@ Web Component 用 property 传对象：`el.renderOptions = { allowHtml: false }`
 
 ---
 
-## 7. 前台渲染 SDK（`@momark/sdk`）
+## <a name="s7"></a>7. 前台渲染 SDK（`@momark/sdk`）
 
 引入后会自动扫描并渲染 `[data-momark]` 节点，同时暴露 `window.Momark`。
 
@@ -352,6 +364,8 @@ Web Component 用 property 传对象：`el.renderOptions = { allowHtml: false }`
 | `codeTheme` | `{ light: string; dark: string }` | `{ light: 'github-light', dark: 'github-dark' }` | Shiki 亮 / 暗主题名 |
 | `mermaidTheme` | `{ light: string; dark: string }` | `{ light: 'default', dark: 'dark' }` | Mermaid 主题 |
 | `extensions` | `MomarkExtensions` | 全部 `true` | 扩展语法开关，见下表 |
+
+表里的 CDN 地址是 `@momark/core` 的兜底默认值。编辑器与 `@momark/sdk` 的发布产物会自动改为本地目录（与主 js 同级的 `abcjs/`、`graphviz/`、`echarts/`、`preview/`），无需手动配置；只有直接使用 core 或需要换源时才要显式传这些参数。
 
 `extensions` 可单独关闭：
 
@@ -405,7 +419,7 @@ await render('#article', '# 标题\n\n正文', {
 
 ---
 
-## 8. CSS 变量
+## <a name="s8"></a>8. CSS 变量
 
 主题全部走 CSS 变量，在任意祖先选择器覆盖即可。
 
@@ -444,7 +458,7 @@ await render('#article', '# 标题\n\n正文', {
 
 ---
 
-## 9. 本地持久化键
+## <a name="s9"></a>9. 本地持久化键
 
 编辑器会把用户偏好写进 localStorage，清掉即可恢复默认：
 
@@ -458,7 +472,27 @@ await render('#article', '# 标题\n\n正文', {
 
 ---
 
-## 10. 快速选型建议
+## <a name="s10"></a>10. 部署要求
+
+| 文件 / 目录 | 说明 |
+| --- | --- |
+| `momark.js` / `momark.css` | 前台渲染 SDK |
+| `momark-editor.js` / `momark-editor.css` | 后台编辑器（Web Component，Vue 内置） |
+| `index.js` / `index.css` | 后台编辑器的 npm 版入口（Vue 外部化，需打包器使用） |
+| `langs/` | 语言分块；SDK 包内同时包含 Shiki 主题分块 |
+| `assets/` | 编辑器动态分块（含 Shiki 主题，文件名带 hash），必须与主 js 一起部署 |
+| `drawio/`、`abcjs/`、`graphviz/`、`echarts/`、`preview/` | 编辑器自带资源，与 `momark-editor.js` 同级即可自动加载 |
+
+- SDK 与编辑器入口都是 ESM，必须用 `<script type="module">` 引入
+- `langs/` 必须与主 js 同级部署，缺失会导致对应语言或配色回退
+- 前台渲染 drawio 需要站点可访问的 drawio 目录，默认 `/drawio`，可用 `options.drawioBaseUrl` 覆盖
+- 发布包里的 drawio 是精简版：保留渲染 / 编辑、stencils、shapes、图片与中英文语言包，去掉了 Java 服务端文件、模板图库和其他语言；需要完整版时删除 `vendor/drawio` 后运行 `npm run drawio:fetch`
+- 不能直接双击 `index.html`（浏览器禁止 `file://` 加载 ES Module），需要本地或线上静态服务器
+- 构建需要 Node.js 20.19+，运行时没有 Node 依赖
+
+运行 `build.ps1` 时除了四个 zip，还会在 `release/npm/` 下生成 `momark-core` / `momark-theme` / `momark-sdk` / `momark-editor` 的 tgz：可直接 `npm i ./release/npm/momark-editor-0.1.0.tgz` 安装，发布时按 core → theme → sdk → editor 的顺序（后两个把前两个写成普通依赖）。
+
+## <a name="s11"></a>11. 快速选型建议
 
 - 只要读写 Markdown、上传文件：用 Vue / Web Component，配 `upload` + `save` 足够。
 - 需要完全隔离或非 JS 后台：走 iframe，宿主处理 `upload-request` 与 `save`。

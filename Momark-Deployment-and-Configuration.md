@@ -1,10 +1,22 @@
-# Momark Editor SDK Configuration
+# Momark Deployment & Configuration
 
-This document covers configuration only, not internal implementation. It is organized by integration method: Vue component, Web Component, iframe, front-end rendering SDK, and CSS variables.
+## Table of Contents
+
+1. [Integration Methods Overview](#s1)
+2. [Vue Component Parameters](#s2)
+3. [Web Component Parameters](#s3)
+4. [iframe Protocol](#s4)
+5. [Importing Markdown at Startup](#s5)
+6. [Render Option Overrides](#s6)
+7. [Front-end Rendering SDK](#s7)
+8. [CSS Variables](#s8)
+9. [Local Storage Keys](#s9)
+10. [Deployment](#s10)
+11. [Choosing an Integration](#s11)
 
 ---
 
-## 1. Integration Methods Overview
+## <a name="s1"></a>1. Integration Methods Overview
 
 | Method | Use case | Entry point |
 | --- | --- | --- |
@@ -15,7 +27,7 @@ This document covers configuration only, not internal implementation. It is orga
 
 ---
 
-## 2. Vue Component Parameters (`<MomarkEditor>`)
+## <a name="s2"></a>2. Vue Component Parameters (`<MomarkEditor>`)
 
 ### 2.1 Props
 
@@ -113,7 +125,7 @@ function save(payload: { id: string; title: string; markdown: string; htmlBody?:
 
 ---
 
-## 3. Web Component Parameters (`<momark-editor>`)
+## <a name="s3"></a>3. Web Component Parameters (`<momark-editor>`)
 
 ### 3.1 Attributes
 
@@ -175,7 +187,7 @@ Only these five attributes are observed; changes take effect immediately:
 
 ---
 
-## 4. iframe Protocol
+## <a name="s4"></a>4. iframe Protocol
 
 The editor runs on its own page; host and iframe communicate via postMessage.
 
@@ -193,7 +205,7 @@ The editor runs on its own page; host and iframe communicate via postMessage.
 
 | Message | Payload | Description |
 | --- | --- | --- |
-| `momark:ready` | none | Editor is ready |
+| `momark:ready` | `{ version: string }` | Editor is ready |
 | `momark:change` | `{ markdown: string }` | Content changed |
 | `momark:save` | `{ id: string; title: string; markdown: string; html?: string; htmlBody?: string }` | Save requested |
 | `momark:upload-request` | `{ file: File; kind: MomarkUploadKind; name: string; size: number; type: string }` | Asks the host to upload; reply with `momark:upload-result` using the same `requestId` |
@@ -202,7 +214,7 @@ Upload requests time out after 30 seconds.
 
 ---
 
-## 5. Importing Markdown at Startup
+## <a name="s5"></a>5. Importing Markdown at Startup
 
 The editor edits Markdown only. `modelValue` / `value` is the source content, and there is no way to convert HTML back into Markdown. Always persist `markdown`; HTML is just a presentation output.
 
@@ -267,13 +279,13 @@ iframe.contentWindow.postMessage({
 
 ---
 
-## 6. Render Option Overrides (`options` / `defaultMode`)
+## <a name="s6"></a>6. Render Option Overrides (`options` / `defaultMode`)
 
 Everything that used to be hardcoded can now be overridden. Fields of `options` match `MomarkOptions` exactly and are merged into every render for preview, WYSIWYG blocks, export and save.
 
 | Item | How to configure | Default |
 | --- | --- | --- |
-| Preview security policy | `options.allowHtml` / `options.htmlWhiteList` | `true` / `['style', 'iframe']` |
+| Preview security policy | `options.allowHtml` / `options.htmlWhiteList` | `true` / `['style', 'iframe']` (editor default; `@momark/core` and the SDK default to `[]`) |
 | Initial view mode | `defaultMode` (a separate prop, not part of `options`) | `split` |
 | Code theme | `options.codeTheme = { light, dark }` | Toolbar preference wins; `github` pair when never chosen |
 | Chart / file preview assets | `options.abcjsUrl`, `graphvizUrl`, `echartsUrl`, `jszipUrl`, `docxPreviewUrl`, `xlsxUrl`, `pptxPreviewUrl` | Fixed URLs bundled with the package |
@@ -302,7 +314,7 @@ For the Web Component pass an object through the property: `el.renderOptions = {
 
 ---
 
-## 7. Front-end Rendering SDK (`@momark/sdk`)
+## <a name="s7"></a>7. Front-end Rendering SDK (`@momark/sdk`)
 
 After loading, it scans and renders `[data-momark]` nodes automatically and exposes `window.Momark`.
 
@@ -352,6 +364,8 @@ After loading, it scans and renders `[data-momark]` nodes automatically and expo
 | `codeTheme` | `{ light: string; dark: string }` | `{ light: 'github-light', dark: 'github-dark' }` | Shiki light / dark theme names |
 | `mermaidTheme` | `{ light: string; dark: string }` | `{ light: 'default', dark: 'dark' }` | Mermaid theme |
 | `extensions` | `MomarkExtensions` | All `true` | Extension syntax switches, see below |
+
+The CDN URLs above are the fallback defaults of `@momark/core`. Editor and `@momark/sdk` builds automatically point to local directories (`abcjs/`, `graphviz/`, `echarts/`, `preview/` next to the main JS), so no manual configuration is needed; pass these options explicitly only when using core directly or switching to another source.
 
 `extensions` can be disabled individually:
 
@@ -405,7 +419,7 @@ Instance method `instance.render(source, override?)` supports per-call `MomarkOp
 
 ---
 
-## 8. CSS Variables
+## <a name="s8"></a>8. CSS Variables
 
 All theming goes through CSS variables; override them on any ancestor selector.
 
@@ -444,7 +458,7 @@ There are six editor skins — Light, Dark, Mist, Sakura, Fresh and Eye-care —
 
 ---
 
-## 9. Local Storage Keys
+## <a name="s9"></a>9. Local Storage Keys
 
 The editor stores user preferences in localStorage; clear them to restore defaults:
 
@@ -458,7 +472,27 @@ The editor stores user preferences in localStorage; clear them to restore defaul
 
 ---
 
-## 10. Choosing an Integration
+## <a name="s10"></a>10. Deployment
+
+| File / directory | Purpose |
+| --- | --- |
+| `momark.js` / `momark.css` | Front-end rendering SDK |
+| `momark-editor.js` / `momark-editor.css` | Admin editor (Web Component, Vue bundled) |
+| `index.js` / `index.css` | Admin editor npm entry (Vue external, requires a bundler) |
+| `langs/` | Language chunks; the SDK build also contains Shiki theme chunks |
+| `assets/` | Editor dynamic chunks (including hashed Shiki theme chunks); must be deployed with the main JS |
+| `drawio/`, `abcjs/`, `graphviz/`, `echarts/`, `preview/` | Editor-bundled assets; keep them next to `momark-editor.js` |
+
+- SDK and editor entries are ESM; load them with `<script type="module">`
+- Deploy `langs/` next to the main JS; missing chunks fall back for that language or theme
+- draw.io rendering on the front end needs a reachable drawio directory (default `/drawio`, override with `options.drawioBaseUrl`)
+- The bundled drawio is a trimmed build: rendering / editing, stencils, shapes, images and the Chinese/English language packs are kept; Java server files, the template gallery and other languages are removed. For the full build, delete `vendor/drawio` and run `npm run drawio:fetch`
+- Opening `index.html` via `file://` fails because ES Modules are blocked; use a local or hosted static server
+- Building requires Node.js 20.19+; there is no Node dependency at runtime
+
+Besides the four zips, `build.ps1` also writes `momark-core` / `momark-theme` / `momark-sdk` / `momark-editor` tarballs to `release/npm/`: install them with `npm i ./release/npm/momark-editor-0.1.0.tgz`, or publish in the order core → theme → sdk → editor (the last two declare the first two as regular dependencies).
+
+## <a name="s11"></a>11. Choosing an Integration
 
 - Only need Markdown read/write and file upload: use the Vue component or Web Component with `upload` + `save`.
 - Need full isolation or a non-JS backend: use iframe and handle `upload-request` and `save` on the host.

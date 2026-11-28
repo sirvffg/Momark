@@ -2,7 +2,11 @@
   "name": "@momark/theme",
   "version": "0.1.0",
   "private": false,
+  "description": "Momark 主题样式：前台阅读（aemeath.css）与编辑器（momark.css）",
   "license": "AGPL-3.0-or-later",
+  "publishConfig": {
+    "access": "public"
+  },
   "exports": {
     "./aemeath.css": "./src/aemeath.css",
     "./momark.css": "./src/momark.css"

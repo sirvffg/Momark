@@ -1,17 +1,26 @@
 <p align="center">
-  <img src="https://img.shields.io/badge/Momark-Markdown%20Engine-6b7cff?style=for-the-badge" alt="Momark" />
+  <img src="https://img.shields.io/badge/Momark-%E5%A2%A8%E5%88%BB-6b7cff?style=for-the-badge" alt="Momark 墨刻" />
 </p>
 
-<h1 align="center">Momark</h1>
+<h1 align="center">Momark · 墨刻</h1>
 
 <p align="center">
-  一套内核，三种接入面的 Markdown 引擎：<b>博客后台编辑器</b>、<b>前台文章渲染</b>、<b>纯 JS SDK</b>。
+  <b>Markdown Editor &amp; Rendering Engine</b>
 </p>
 
 <p align="center">
-  <a href="./编辑器SDK配置参数.md">中文文档</a> ·
-  <a href="./Momark-Editor-SDK-Configuration.md">English Docs</a> ·
-  <a href="./README_en.md">English README</a>
+  让文字的编辑与呈现，始终保持一致。
+</p>
+
+<p align="center">
+  一套内核，三种接入面：<b>博客后台编辑器</b>、<b>前台文章渲染</b>、<b>纯 JS SDK</b>。
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/%E4%B8%AD%E6%96%87%20README-8b949e?style=flat-square" alt="中文 README（当前）" height="20" /> ·
+  <a href="./README_en.md"><img src="https://img.shields.io/badge/English%20README-6b7cff?style=flat-square" alt="English README" height="20" /></a> ·
+  <a href="./Momark部署与配置.md"><img src="https://img.shields.io/badge/%E9%83%A8%E7%BD%B2%E4%B8%8E%E9%85%8D%E7%BD%AE-6b7cff?style=flat-square" alt="中文部署与配置" height="20" /></a> ·
+  <a href="./Momark-Deployment-and-Configuration.md"><img src="https://img.shields.io/badge/Deployment%20%26%20Configuration-6b7cff?style=flat-square" alt="Deployment & Configuration" height="20" /></a>
 </p>
 
 <p align="center">
@@ -21,8 +30,6 @@
   <img src="https://img.shields.io/badge/%E7%9A%AE%E8%82%A4-6%20%E5%A5%97-8a2be2.svg" alt="Themes" />
   <img src="https://img.shields.io/badge/%E4%BB%A3%E7%A0%81%E9%85%8D%E8%89%B2-8%20%E5%A5%97-8a2be2.svg" alt="Code themes" />
 </p>
-
-渲染效果参考 [Aemeath](https://github.com/Jarvis0227/Aemeath)。后台、前台、脚本共用同一套解析与样式，不再出现「编辑器里好看、发出去变形」的问题。
 
 ---
 
@@ -35,9 +42,32 @@
 | 数学与图表 | KaTeX 行内 / 块级公式，Mermaid 流程图与时序图懒加载，ECharts、Graphviz、abc 简谱 |
 | draw.io | 工具栏直接打开本地中文版编辑器，保存为「PNG 缩略图 + data-xml」写入 Markdown，点图可再次编辑，前台兼容旧 `drawio` 代码块 |
 | 阅读增强 | 图片灯箱、脚注跳转与返回、目录高亮、阅读进度 |
-| 编辑器 | 仿 Vditor / Cherry 的工具栏、大纲侧栏、三栏拖拽、分屏同步滚动、粘贴 / 拖拽上传、编辑 / 分屏 / 预览三种视图 |
+| 编辑器 | 仿 Vditor / Cherry 的工具栏、大纲侧栏、三栏拖拽、分屏同步滚动、粘贴 / 拖拽上传、编辑 / 所见即所得 / 分屏 / 预览四种视图 |
 | 主题 | 编辑器内置 6 套皮肤（亮色 / 暗黑 / 晨雾 / 樱云 / 清新 / 护眼，随 `theme` 明暗自动联动）与 8 套代码配色（亮暗成对）；前台用 `--momark-*` CSS 变量覆盖颜色、圆角、阴影 |
 | 接入 | Vue 3 组件、Web Component、iframe、服务端渲染、脚本 SDK |
+
+## 界面预览
+
+<p align="center">
+  <img src="./assets/ScreenShot_computer_edit.png" width="49%" alt="编辑模式" />
+  <img src="./assets/ScreenShot_computer_see.png" width="49%" alt="所见即所得" />
+</p>
+<p align="center">
+  <img src="./assets/ScreenShot_computer_split-screen.png" width="49%" alt="分屏模式" />
+  <img src="./assets/ScreenShot_computer_Preview.png" width="49%" alt="预览模式" />
+</p>
+
+<details>
+<summary>移动端截图</summary>
+
+<p align="center">
+  <img src="./assets/ScreenShot_phone_edit.png" width="24%" alt="移动端编辑" />
+  <img src="./assets/ScreenShot_phone_see.png" width="24%" alt="移动端所见即所得" />
+  <img src="./assets/ScreenShot_phone_split-screen.png" width="24%" alt="移动端分屏" />
+  <img src="./assets/ScreenShot_phone_Preview.png" width="24%" alt="移动端预览" />
+</p>
+
+</details>
 
 ## 快速开始
 
@@ -55,22 +85,12 @@ npm run dev
 | 命令 | 产物 |
 | --- | --- |
 | `npm run build` | 演示站 → `apps/playground/dist` |
+| `npm run build:core` | 内核 → `packages/core/dist` |
 | `npm run build:sdk` | 前台 SDK → `packages/sdk/dist` |
 | `npm run build:editor` | 编辑器 → `packages/editor/dist` |
 | `npm run demo:ssr` | 构建期内核 + SSR 示例输出 |
 
-## 仓库结构
-
-```
-packages/
-  core/       解析内核：markdown-it 插件、Shiki、KaTeX、Mermaid、DOMPurify
-  theme/      aemeath.css（前台阅读）、momark.css（编辑器）
-  editor/     Vue 3 编辑器与 Web Component 入口
-  sdk/        前台渲染 SDK：自动扫描 [data-momark] 并渲染
-apps/
-  playground/ 演示站、iframe 嵌入页与开发环境
-build.ps1     一键构建并打包 GitHub Release 附件
-```
+发布打包（Windows）：`powershell -ExecutionPolicy Bypass -File .\build.ps1`。产物在 `release/`：demo / SDK / 编辑器 / 完整包四个 zip，以及 `release/npm/` 下的 `momark-core-*.tgz`、`momark-theme-*.tgz`、`momark-sdk-*.tgz`、`momark-editor-*.tgz`，可直接安装或按 core → theme → sdk → editor 顺序发布。
 
 ## 接入方式
 
@@ -84,73 +104,17 @@ build.ps1     一键构建并打包 GitHub Release 附件
 | 前台只读 | `@momark/sdk` 的 `render` / `[data-momark]` | 自动扫描、按需加载语言 |
 | 构建期产出 HTML | `@momark/core` 的 `render` | 写进模板或静态文件，前台零 JS |
 
-- 中文配置文档：[编辑器SDK配置参数.md](./编辑器SDK配置参数.md)
-- English docs: [Momark-Editor-SDK-Configuration.md](./Momark-Editor-SDK-Configuration.md)
+- 中文部署与配置：[Momark部署与配置.md](./Momark部署与配置.md)
+- English docs: [Momark-Deployment-and-Configuration.md](./Momark-Deployment-and-Configuration.md)
 
-配置文档覆盖：props / attributes / postMessage 协议、`saveFormat`（`md` / `html` / `htmlBody`）、`upload` 与 6 种文件类型、启动导入 Markdown、`options` 渲染参数覆盖、CSS 变量、localStorage 键。
+部署与配置文档覆盖：构建产物与部署要求、props / attributes / postMessage 协议、`saveFormat`（`md` / `html` / `htmlBody`）、`upload` 与 6 种文件类型、启动导入 Markdown、`options` 渲染参数覆盖、CSS 变量、localStorage 键。
 
-> 记住一条：编辑器只编辑 Markdown，`markdown` 必须落库；`html` / `htmlBody` 只是展示产物。
+## 鸣谢
 
-## 渲染选项
-
-`createMomark(options)` 设置实例默认值，`render(source, override)` 可单次覆盖：
-
-```ts
-const momark = await getMomark({ breaks: true })
-const { html, toc, stats } = await momark.render(markdown, {
-  codeTheme: { light: 'catppuccin-latte', dark: 'catppuccin-mocha' },
-  mermaidTheme: { light: 'forest', dark: 'dark' }
-})
-```
-
-完整选项表（安全策略、图表资源、draw.io 目录、语法开关等）见 [配置文档](./编辑器SDK配置参数.md#73-momarkoptions-全量参数)。常用代码主题：`github-*`、`min-*`、`vitesse-*`、`one-*`、`nord`、`dracula`、`catppuccin-*`、`solarized-*`、`everforest-*`、`tokyo-night`、`snazzy-light` 等，未收录主题会回退到 GitHub 并输出警告。
-
-## 构建与发布
-
-Windows 上直接运行：
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\build.ps1
-```
-
-脚本依次构建 playground / SDK / 编辑器，再打包成扁平发布目录：
-
-```
-release/
-  momark-v0.1.0.zip
-    momark-v0.1.0/
-      index.html / embed.html / assets/   演示站（相对路径，放任意目录都能用）
-      momark.js / momark.css              SDK 渲染器
-      momark-editor.js / .css             后台编辑器
-      langs/                              编辑器与渲染器共用（两份内容完全一致）
-      drawio/                             共用
-      start-demo.bat / serve.mjs          一键启动本地服务器并打开演示站
-```
-
-zip 可直接作为 GitHub Release 附件上传。参数：
-
-- `-SkipBuild`：跳过构建，只用现有产物重新打包
-- `-SkipInstall`：缺少 `node_modules` 时不自动安装
-- `-KeepStage`：保留解压前的临时目录，便于排查
-
-## 部署注意
-
-- SDK 与编辑器入口都是 **ESM**，必须用 `<script type="module">` 引入
-- `langs/` 必须与主 js 一起部署，它同时包含语言分块和 Shiki 主题分块，缺一个就会导致对应语言或配色回退
-- 编辑器自带 draw.io：把 `drawio/` 放在 `momark-editor.js` 同级即可自动加载，也可用 `options.drawioBaseUrl` 覆盖
-- 渲染器渲染 drawio 需要站点可访问的 drawio 目录（默认 `/drawio`），没有时退化为源码展示
-- 直接双击 `index.html` 会空白（浏览器禁止 `file://` 加载 ES Module），解压后双击 `start-demo.bat` 即可
-
-## 主题定制
-
-所有颜色都走 CSS 变量，在任意祖先选择器覆盖：
-
-```css
-:root {
-  --momark-primary: oklch(0.62 0.14 280);
-  --momark-radius: 20px;
-}
-```
+- 渲染风格参考-朝朝听雨 [Aemeath](https://github.com/Jarvis0227/Aemeath)，[博客](https://rainzt.cn/)
+- 项目界面优化-小曦 [博客](https://xiaoxi.ac.cn/)
+- 编辑器界面参考 [素笺 · Markdown编辑器](https://github.com/fishpond-studio/sujian)
+- 部分markdown语法参考 [腾讯 ·cherry-markdown](https://github.com/Tencent/cherry-markdown)
 
 ## 开源协议与商业授权 / License & Commercial Licensing
 

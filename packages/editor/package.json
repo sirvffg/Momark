@@ -2,18 +2,30 @@
   "name": "@momark/editor",
   "version": "0.1.0",
   "private": false,
+  "description": "Momark 后台 Markdown 编辑器：Vue 3 组件与 <momark-editor> Web Component",
   "license": "AGPL-3.0-or-later",
+  "publishConfig": {
+    "access": "public"
+  },
   "type": "module",
-  "main": "./src/index.ts",
-  "module": "./src/index.ts",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
   "types": "./src/index.ts",
   "exports": {
-    ".": "./src/index.ts",
-    "./element": "./src/element.ts",
-    "./standalone": "./src/standalone.ts"
+    ".": {
+      "types": "./src/index.ts",
+      "import": "./dist/index.js"
+    },
+    "./style.css": "./dist/index.css",
+    "./standalone": "./dist/momark-editor.js",
+    "./standalone.css": "./dist/momark-editor.css"
   },
+  "files": [
+    "dist",
+    "src"
+  ],
   "scripts": {
-    "build": "vite build"
+    "build": "vite build && vite build --mode lib"
   },
   "dependencies": {
     "@codemirror/commands": "^6.7.1",
