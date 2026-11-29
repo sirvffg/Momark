@@ -2,7 +2,7 @@
   <div class="app">
     <header class="topbar">
       <div class="brand">
-        <span class="brand__mark">Mo</span>
+        <span class="brand__mark"><img :src="siteIcon" alt="Momark 图标"></span>
         <span class="brand__name">Momark</span>
         <span class="brand__badge">0.1</span>
       </div>
@@ -132,6 +132,7 @@ import { MomarkEditor } from '@momark/editor'
 import { enhance, getMomark, observeReading } from '@momark/core'
 import type { RenderResult } from '@momark/core'
 import demoMarkdown from './demo.md?raw'
+import siteIcon from './assets/site.png'
 
 type TabId = 'editor' | 'render' | 'iframe' | 'integrate'
 
@@ -532,11 +533,14 @@ onBeforeUnmount(() => {
   width: 26px;
   height: 26px;
   border-radius: 8px;
-  background: var(--momark-primary);
-  color: var(--momark-card-solid);
-  font-family: var(--momark-serif);
-  font-size: 13px;
-  font-weight: 700;
+  overflow: hidden;
+}
+
+.brand__mark img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 
 .brand__name { font-size: 15px; }
@@ -895,7 +899,6 @@ onBeforeUnmount(() => {
     width: 22px;
     height: 22px;
     border-radius: 6px;
-    font-size: 11px;
   }
   .brand__name { font-size: 13px; }
   .tabs {
