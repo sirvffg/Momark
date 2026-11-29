@@ -2387,7 +2387,15 @@ function onPreviewAnchorClick(event: MouseEvent): void {
   if (!target) return
   event.preventDefault()
   const top = target.getBoundingClientRect().top - pane.getBoundingClientRect().top + pane.scrollTop - 16
-  smoothScrollEl(pane, top)
+  if (props.state.mode === 'split') {
+    // 分屏：预览走原生平滑滚动且不加同步锁，编辑区由滚动事件持续跟随。
+    // 不能再单独给编辑区定位一次，否则预览动画结束后联动校准会让编辑区又滑一次。
+    const to = Math.max(0, Math.min(pane.scrollHeight - pane.clientHeight, top))
+    if (canAnimateJump()) pane.scrollTo({ top: to, behavior: 'smooth' })
+    else pane.scrollTop = to
+  } else {
+    smoothScrollEl(pane, top)
+  }
   history.replaceState(null, '', anchor.hash)
 }
 

@@ -1,4 +1,4 @@
-﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿/**
+﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿/**
  * 所见即所得（所见模式）：基于 CodeMirror 装饰层把 Markdown 直接渲染成成品排版。
  * 输入方式不变（仍旧敲 Markdown 源码），语法一旦成立立即呈现渲染效果——
  * 观感与输入节奏对齐 Arya（Vditor WYSIWYG），但不引入 Vditor（momark 有自定义语法）。
@@ -1543,6 +1543,36 @@ const decorationsField = StateField.define<DecorationSet>({
   provide: (f) => EditorView.decorations.from(f)
 })
 
+/** 收尾记号被隐藏的行内样式：点在文字右侧时光标会停在记号之前，需要挪到记号之后 */
+const INLINE_MARK_END = new Set(['StrongEmphasis', 'Emphasis', 'Strikethrough'])
+
+/**
+ * 隐藏的收尾记号（**、*、~~）宽度为零，点在文字右侧空白处时 CodeMirror 会把光标
+ * 算在「文字末尾、记号之前」，接着输入就跑到加粗 / 斜体里面。
+ * 这里在单击结束时把落在文字右侧的光标挪到整组分隔记号之后；点在文字上仍保留原来的落点。
+ */
+function fixInlineMarkTailClick(view: EditorView, event: MouseEvent): void {
+  if (event.button !== 0 || event.shiftKey || event.metaKey || event.ctrlKey || event.altKey) return
+  const sel = view.state.selection.main
+  if (!sel.empty) return
+  const state = view.state
+  const pos = sel.head
+  const tree = syntaxTree(state)
+  const inner = tree.resolveInner(pos, -1)
+  if (!INLINE_MARK_END.has(inner.name) || pos !== inner.to - (inner.name === 'Emphasis' ? 1 : 2)) return
+  // 点击位置在文字右边界内（点的是字本身）就保持不动，只在点右侧空白时外移
+  const coords = view.coordsAtPos(pos)
+  if (!coords || event.clientX <= coords.left) return
+  // 粗斜体等嵌套样式：连同外层连续的分隔记号一起跳过
+  let end = inner.to
+  for (let parent = inner.parent; parent; parent = parent.parent) {
+    if (!INLINE_MARK_END.has(parent.name) || parent.to <= end) break
+    if (!/^[*_~]+$/.test(state.sliceDoc(end, parent.to))) break
+    end = parent.to
+  }
+  view.dispatch({ selection: { anchor: end } })
+}
+
 export const wysiwyg: Extension = [
   focusField,
   decorationsField,
@@ -1553,6 +1583,10 @@ export const wysiwyg: Extension = [
     },
     blur: (_event, view) => {
       view.dispatch({ effects: focusEffect.of(false) })
+      return false
+    },
+    mouseup: (event, view) => {
+      fixInlineMarkTailClick(view, event)
       return false
     }
   })

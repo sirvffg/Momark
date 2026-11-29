@@ -4,4 +4,4 @@ import { defineMomarkElement } from './element'
 defineMomarkElement()
 
 export { defineMomarkElement }
-export const version = '0.1.0'
+export const version = '0.1.1'

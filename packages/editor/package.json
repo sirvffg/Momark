@@ -1,6 +1,6 @@
 {
   "name": "@momark/editor",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": false,
   "description": "Momark 后台 Markdown 编辑器：Vue 3 组件与 <momark-editor> Web Component",
   "license": "AGPL-3.0-or-later",
@@ -34,8 +34,8 @@
     "@codemirror/state": "^6.5.0",
     "@codemirror/view": "^6.35.0",
     "@lezer/highlight": "^1.2.5",
-    "@momark/core": "0.1.0",
-    "@momark/theme": "0.1.0",
+    "@momark/core": "0.1.1",
+    "@momark/theme": "0.1.1",
     "codemirror": "^6.0.1",
     "html2canvas-pro": "^2.6.5",
     "jspdf": "^4.2.1",
