@@ -38,6 +38,8 @@ export default defineConfig({
     fs: { allow: [repoRoot] }
   },
   build: {
+    // 显式清空 dist：默认策略未生效会导致旧 hash 产物残留并混入发布包与 web 同步
+    emptyOutDir: true,
     rollupOptions: {
       input: {
         main: resolve(__dirname, 'index.html'),
