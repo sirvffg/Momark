@@ -453,17 +453,24 @@ function pushRecord<T>(record: Record<string, T[]>, key: string, value: T): void
 
 /** 去掉组首 / 组尾以及相邻分隔线 */
 export function trimSeparators(entries: MomarkToolbarEntry[]): MomarkToolbarEntry[] {
+  return trimTrailing(dedupeSeparators(entries).filter((entry, index, list) => {
+    return !(index === 0 && isSeparator(entry))
+  }))
+}
+
+/** 仅去掉相邻的重复分隔线，保留锚点工具后紧跟的分隔线 */
+export function dedupeSeparators(entries: MomarkToolbarEntry[]): MomarkToolbarEntry[] {
   const kept: MomarkToolbarEntry[] = []
   for (const entry of entries) {
-    if (isSeparator(entry)) {
-      if (!kept.length || isSeparator(kept[kept.length - 1])) continue
-      kept.push(entry)
-      continue
-    }
+    if (isSeparator(entry) && kept.length && isSeparator(kept[kept.length - 1])) continue
     kept.push(entry)
   }
-  while (kept.length && isSeparator(kept[kept.length - 1])) kept.pop()
   return kept
+}
+
+function trimTrailing(entries: MomarkToolbarEntry[]): MomarkToolbarEntry[] {
+  while (entries.length && isSeparator(entries[entries.length - 1])) entries.pop()
+  return entries
 }
 
 /**
@@ -514,6 +521,8 @@ export function resolveToolbarLayout(
   }
 
   // 先登记分组内工具，再登记顶层工具：同一锚点先排分组内工具
+  const acceptedGroupTools = new Set<MomarkToolbarEntry>()
+  const acceptedTopTools = new Set<MomarkToolbarEntry>()
   for (const group of groupOrder) {
     for (const entry of group.tools ?? []) {
       if (isSeparator(entry)) continue
@@ -526,6 +535,7 @@ export function resolveToolbarLayout(
         continue
       }
       registered.set(entry.id, { tool: entry, groupId: group.id, order: order++ })
+      acceptedGroupTools.add(entry)
     }
   }
   for (const entry of topTools) {
@@ -539,6 +549,7 @@ export function resolveToolbarLayout(
       continue
     }
     registered.set(entry.id, { tool: entry, order: order++ })
+    acceptedTopTools.add(entry)
   }
 
   /** 内置工具 / 分组 id → 渲染分组 */
@@ -635,6 +646,7 @@ export function resolveToolbarLayout(
       continue
     }
     if (!registered.has(entry.id)) continue
+    if (!acceptedTopTools.has(entry)) continue
     const anchor = entry.after
     if (!anchor) {
       pushRecord(layout.groupTail, 'extra', entry)
@@ -716,7 +728,11 @@ export function resolveToolbarLayout(
     const resolved: MomarkResolvedGroup = {
       id: group.id,
       label: group.label,
-      entries: group.tools ?? []
+      entries: trimSeparators(
+        (group.tools ?? []).filter(
+          (entry) => isSeparator(entry) || acceptedGroupTools.has(entry)
+        )
+      )
     }
     if (!anchor) {
       pushRecord(layout.after, 'extra', resolved)
@@ -727,9 +743,9 @@ export function resolveToolbarLayout(
     }
   }
 
-  // 所有槽位去掉首尾分隔线
+  // 所有槽位去掉相邻分隔线；组尾与自定义组额外去掉首尾
   for (const key of Object.keys(layout.afterTool)) {
-    layout.afterTool[key] = trimSeparators(layout.afterTool[key])
+    layout.afterTool[key] = dedupeSeparators(layout.afterTool[key])
   }
   for (const key of Object.keys(layout.groupTail)) {
     layout.groupTail[key] = trimSeparators(layout.groupTail[key])
@@ -750,7 +766,11 @@ export function collectShortcuts(
   tools: MomarkToolbarItem[]
 ): Map<string, MomarkToolbarItem> {
   const map = new Map<string, MomarkToolbarItem>()
-  const builtin = new Set<string>(MOMARK_BUILTIN_SHORTCUTS)
+  const builtin = new Set<string>(
+    MOMARK_BUILTIN_SHORTCUTS.map((shortcut) => normalizeShortcut(shortcut)).filter(
+      (shortcut): shortcut is string => Boolean(shortcut)
+    )
+  )
   for (const tool of tools) {
     if (!tool.shortcut || tool.visible === false || tool.disabled) continue
     const normalized = normalizeShortcut(tool.shortcut)

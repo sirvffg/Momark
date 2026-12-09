@@ -4,6 +4,7 @@ author: Momark
 tags: [demo, markdown, editor]
 features:
   - 工具栏全功能
+  - 工具栏扩展接入
   - Markdown 全语法
 ---
 
@@ -17,7 +18,7 @@ features:
 
 ## 一、工具栏功能
 
-以下按工具栏从左到右的顺序，逐个说明每个按钮的作用、生成的源码与渲染效果。
+以下按工具栏从左到右的顺序，逐个说明每个按钮的作用、生成的源码与渲染效果；最后一节说明如何把自有工具接入工具栏。
 
 ### 1. 文档大纲 / 撤销 / 重做
 
@@ -141,19 +142,26 @@ digraph G {
 **时间线**：按钮菜单提供 done / doing / todo / milestone / error 五种状态；先插入 `:::timeline 标题` 块，再插入 `:: [状态] 日期 标题` 节点，节点下方缩进写描述。
 
 :::timeline 项目进度
-:: [done] 2026-11-01 立项
-确定核心功能与架构。
+:: [done] 2026-11-26 项目启动
+完成仓库初始化、编辑器骨架与 playground 基础配置。
 
-:: [doing] 2026-11-20 编辑器打磨
-主题系统、目录面板、代码高亮切换。
+:: [done] 2026-11-27 所见即所得
+补齐提示块、时间线、公式交互、多列排版与选项卡。
 
-:: [todo] 2026-12-15 发布 npm
-@momark/core · editor · sdk · theme 四包发布。
+:: [error] 2026-11-27 分屏同步错位
+修复滚动同步问题，并优化图表与公式布局。
 
-:: [milestone] 2027-01-01 v1.0
+:: [done] 2026-11-28 导出与保存
+支持 Markdown / HTML / PDF 导出与保存格式配置。
 
-:: [error] 2027-02-01 兼容性回归
-发现并修复旧版浏览器的样式问题。
+:: [milestone] 2026-11-29 v0.1.1
+所有包版本升级至 0.1.1，补齐中英文文档与部署说明。
+
+:: [done] 2026-12-09 工具栏扩展
+支持外部工具注入、自定义分组、只读模式、快捷键与运行时 API。
+
+:: [todo] 2026-12-10 工具栏扩展示例接入
+在 playground 中接入真实外部工具按钮，联调事件与元素级写入。
 :::
 
 ### 7. 表格 / 提示块 / 手风琴
@@ -435,6 +443,73 @@ export function greet(user: User): string {
 - 一级列表
   - 二级列表（增加缩进一次）
     - 三级列表（再增加缩进一次）
+
+### 11. 工具栏扩展（接入自有工具）
+
+工具栏支持在不修改编辑器源码的前提下注入外部按钮与分组。外部只声明数据，渲染、主题、溢出与无障碍由编辑器统一负责。
+
+**声明工具与分组**（Vue 组件）：
+
+```vue
+<MomarkEditor
+  :tools="[
+    { id: 'acme-polish', label: 'AI 润色', after: 'insert', shortcut: 'Mod+Shift+P' }
+  ]"
+  :groups="[
+    {
+      id: 'acme',
+      label: 'Acme 工具',
+      after: 'media',
+      tools: [
+        { id: 'acme-publish', label: '发布到 Acme' },
+        { id: 'acme-preview', label: 'Acme 预览' }
+      ]
+    }
+  ]"
+/>
+```
+
+位置规则：
+
+- 未设置 `after` 时进入 `extra` 组（块工具之后、导出之前）。
+- `after` 填内置工具 id 时，按钮紧跟该工具并归属其所在分组；多个工具锚定同一位置时按数组顺序排列。
+- `groups[].after` / `before` 让整个自定义分组落在指定分组或工具的前后。
+- 支持链式锚定；未知 id、前向引用与循环锚点会回落到 `extra`，不会阻断渲染。
+
+**状态与异步**：`active`、`disabled`、`visible`、`loading` 均为响应式。`onClick` 返回 Promise 时自动进入 loading、阻止重复点击，失败时派发 `tool-error`，不会产生未捕获异常。
+
+**JSON / attribute 模式**：服务端只能传 JSON，无法携带函数。此时通过事件接收点击，再用元素方法把内容写回编辑器：
+
+```js
+const el = document.querySelector('momark-editor')
+
+el.tools = [
+  { id: 'acme-publish', label: '发布到 Acme', after: 'insert' }
+]
+
+el.addEventListener('momark:tool', (event) => {
+  if (event.detail.id === 'acme-publish') {
+    el.insertText('\n> 由 Acme 发布\n')
+  }
+})
+```
+
+事件通道：
+
+| 事件 | detail | 触发时机 |
+|:-----|:-------|:---------|
+| `momark:tool` | `{ id }` | 点击没有 `onClick` 的工具 |
+| `momark:tool-item` | `{ toolId, itemId }` | 点击没有 `onClick` 的菜单项 |
+| `momark:panel-action` | `{ toolId, action, close }` | 点击自定义面板里的 `data-momark-action` |
+| `momark:tool-error` | `{ id, error }` | 函数模式执行失败 |
+
+对应元素方法：`insertText`、`replaceSelection`、`getSelection`、`getText`、`focus`、`setItemState`。它们与函数模式的 `ctx` 语义一致：只读、预览或未挂载时写入返回 `false`。
+
+**只读模式**：`readonly` 同时支持 attribute 与 property，遵循原生布尔属性语义（存在即只读，`readonly="false"` 仍按只读处理）。外部工具用 `readonlyBehavior` 选择 `disable`（默认）、`hide` 或 `always`；`always` 只影响按钮可用性，不会绕过只读写入限制。
+
+**运行时 API**：`addTool`、`removeTool`、`updateTool`、`setToolState`、`setItemState`、`getTools` 以及分组的增删改，Vue 实例与 `<momark-editor>` 同名暴露，可直接在控制台或业务代码里动态调整。
+
+**图标与安全**：Vue 端传 lucide 组件即可；JSON 模式的 SVG 字符串与 `panelHtml` 视为不可信输入，会先经 DOMPurify 白名单净化再挂载。
 
 ---
 

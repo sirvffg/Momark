@@ -117,6 +117,21 @@ Build commands:
 
 Release packaging (Windows): `powershell -ExecutionPolicy Bypass -File .\build.ps1`. Outputs land in `release/`: four zips (demo / SDK / editor / complete) plus the npm tarballs under `release/npm/` — `momark-core-*.tgz`, `momark-theme-*.tgz`, `momark-sdk-*.tgz`, `momark-editor-*.tgz` — ready to install or publish in the order core → theme → sdk → editor.
 
+## npm Packages
+
+| Package | Version | Description |
+| --- | --- | --- |
+| [`@momark/core`](https://www.npmjs.com/package/@momark/core) | 0.1.1 | Rendering core (GFM extensions, KaTeX, Mermaid, ECharts, Graphviz, abc, draw.io) |
+| [`@momark/theme`](https://www.npmjs.com/package/@momark/theme) | 0.1.1 | Theme styles (`--momark-*` CSS variables, code themes) |
+| [`@momark/sdk`](https://www.npmjs.com/package/@momark/sdk) | 0.1.1 | Front-end rendering SDK (`render` / `[data-momark]`) |
+| [`@momark/editor`](https://www.npmjs.com/package/@momark/editor) | 0.1.1 | Editor component (Vue 3 component + Web Component) |
+
+```bash
+npm i @momark/core @momark/theme @momark/sdk @momark/editor
+```
+
+For read-only front-end rendering, install `@momark/core` + `@momark/theme` + `@momark/sdk`; `@momark/editor` depends on the other three.
+
 ## Integrations
 
 Pick an entry point by scenario; all parameters, startup loading and save configuration live in the docs:

@@ -44,7 +44,6 @@
 
       <div
         v-if="hasPanel(entry) && panel === entry.id"
-        ref="panelEl"
         class="momark-toolbar__panel"
         :class="panelClasses(entry)"
         :style="{ left: `${panelLeft}px` }"
@@ -52,7 +51,7 @@
         :aria-label="entry.label"
         :data-momark-panel="entry.id"
         @click="onPanelClick(entry, $event)"
-        @keydown="onPanelKeydown"
+        @keydown="onPanelKeydown(entry, $event)"
       >
         <component
           v-if="customKind(entry) === 'component'"
@@ -74,10 +73,11 @@
               role="menuitem"
               :class="itemClasses(entry, item)"
               :disabled="itemDisabled(entry, item)"
+              :aria-current="item.active ? 'true' : undefined"
               @click.stop="onItemClick(entry, item)"
             >
               <LoaderCircle
-                v-if="isItemRunning(entry.id, item.id)"
+                v-if="item.loading || isItemRunning(entry.id, item.id)"
                 class="momark-tool__spinner"
                 :size="16"
                 :stroke-width="2"
@@ -115,13 +115,13 @@
 import { computed, nextTick, ref } from 'vue'
 import { ChevronDown, LoaderCircle } from 'lucide-vue-next'
 import {
+  dedupeSeparators,
   formatShortcut,
   iconKind,
   isSeparator,
   sanitizePanelHtml,
   sanitizeSvg,
   tooltipWithShortcut,
-  trimSeparators,
   type MomarkToolbarContext,
   type MomarkToolbarEntry,
   type MomarkToolbarItem,
@@ -148,7 +148,6 @@ const emit = defineEmits<{
   (e: 'activate'): void
 }>()
 
-const panelEl = ref<HTMLElement | null>(null)
 const panelLeft = ref(0)
 const running = ref<string[]>([])
 const itemRunning = ref<string[]>([])
@@ -186,7 +185,11 @@ const blockProps = computed(() => ({
 }))
 
 const renderableEntries = computed(() =>
-  trimSeparators(props.entries.filter((entry) => !hideByReadonly(entry)))
+  dedupeSeparators(
+    props.entries.filter(
+      (entry) => !hideByReadonly(entry) && (isSeparator(entry) || entry.visible !== false)
+    )
+  )
 )
 
 function hideByReadonly(entry: MomarkToolbarEntry): boolean {
@@ -324,15 +327,19 @@ function open(tool: MomarkToolbarItem, event: Event, focusFirst = false): void {
   props.onOpenPanel(tool.id)
   void nextTick(() => {
     requestAnimationFrame(() => {
-      clampPanel()
+      clampPanel(tool.id)
       if (!focusFirst) return
-      panelEl.value?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus()
+      findPanel(tool.id)?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus()
     })
   })
 }
 
-function clampPanel(): void {
-  const panel = panelEl.value
+function findPanel(toolId: string): HTMLElement | null {
+  return props.toolbarEl?.querySelector<HTMLElement>(`[data-momark-panel="${toolId}"]`) ?? null
+}
+
+function clampPanel(toolId: string): void {
+  const panel = findPanel(toolId)
   const toolbar = props.toolbarEl
   if (!panel || !toolbar) return
   const win = toolbar.closest('.momark-window') as HTMLElement | null
@@ -351,7 +358,7 @@ function onToolClick(tool: MomarkToolbarItem, event: MouseEvent): void {
   if (toolDisabled(tool)) return
   if (hasPanel(tool)) {
     if (props.panel === tool.id) props.onOpenPanel(null)
-    else open(tool, event, event.detail === 0)
+    else open(tool, event, true)
     return
   }
   props.onOpenPanel(null)
@@ -423,7 +430,7 @@ function onPanelClick(tool: MomarkToolbarItem, event: MouseEvent): void {
   if (closeEl) props.onOpenPanel(null)
 }
 
-function onPanelKeydown(event: KeyboardEvent): void {
+function onPanelKeydown(tool: MomarkToolbarItem, event: KeyboardEvent): void {
   const panel = event.currentTarget as HTMLElement
   const buttons = Array.from(panel.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'))
   if (!buttons.length) return
@@ -451,7 +458,17 @@ function onPanelKeydown(event: KeyboardEvent): void {
     case 'Escape':
       event.preventDefault()
       props.onOpenPanel(null)
+      focusTrigger(tool)
+      break
+    case 'Tab':
+      props.onOpenPanel(null)
       break
   }
+}
+
+function focusTrigger(tool: MomarkToolbarItem): void {
+  props.toolbarEl
+    ?.querySelector<HTMLElement>(`[data-momark-tool="${tool.id}"]`)
+    ?.focus()
 }
 </script>

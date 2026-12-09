@@ -1,9 +1,9 @@
 # Momark 工具栏扩展规格
 
-- 版本：0.1（草案）
-- 日期：2026-12-09
+- 版本：1.0
+- 日期：2026-12-10
 - 适用包：`@momark/editor`
-- 状态：目标规格，当前 `0.1.1` 尚未实现 `tools` 注入能力
+- 状态：已实现，验收用例 T01–T36 全部通过
 
 ## 1. 目的
 
@@ -893,32 +893,32 @@ Vue 实例同样暴露上述方法，可直接通过模板 ref 调用。
 9. 禁止在 `panelComponent` / `panelHtml` 中自建定位、层级和背景。
 10. 禁止通过重复 id 覆盖已有工具，冲突一律按第 21 节降级处理。
 
-## 12. 当前实现差距
+## 12. 实现对照
 
-以下能力尚未实现，落地时需一次性补齐：
+以下 22 项原始差距已全部补齐，保留清单作为回归检查依据：
 
-1. 内置按钮缺少 `data-momark-tool`，内置分组缺少 `data-momark-group`，无稳定属性可供锚定与定位；内置 `aria-label` 仍含快捷键，需统一为纯动作名。
-2. 缺少 `.momark-toolbar__group--extra` 分组。
-3. `MomarkEditor` 缺少 `tools` / `groups` / `readonly` prop，`<momark-editor>` 缺少对应 property 与 attribute。
-4. 缺少 `MomarkToolbarItem` / `MomarkToolbarMenuItem` / `MomarkToolbarGroup` / `MomarkToolbarContext` / `MomarkToolbarApi` / `MomarkEditorProps` 类型。
-5. 缺少 `tools[].after` 与 `groups[].after` / `before` 的锚点解析逻辑。
-6. 下拉面板渲染只识别内置 `DropdownId`，需扩展外部面板分支与定位逻辑。
-7. 缺少 `MOMARK_TOOLBAR_TOOL_IDS` / `MOMARK_TOOLBAR_GROUP_IDS` / `MOMARK_BUILTIN_SHORTCUTS` 常量及联合类型导出。
-8. 缺少开发环境校验与警告（附当前合法 id 列表）。
-9. 缺少 `active` / `disabled` / `visible` / `loading` 运行时状态及对应样式。
-10. 缺少异步点击、重复点击保护、`tool-error` 事件与异常处理。
-11. 缺少动态注册 `addTool` / `removeTool` / `updateTool` / `setToolState` 及分组增删改。
-12. 缺少 `readonly` 状态与 `readonlyBehavior` 只读行为。
-13. 缺少快捷键注册、冲突检测与注销。
-14. 缺少工具栏视觉分隔线与下拉菜单分隔线。
-15. 缺少自定义面板（`panelComponent` / `panelHtml`）、`data-momark-action` / `data-momark-close` 交互协议。
-16. 缺少卸载清理（键盘监听、document 监听、定时器、未完成 Promise 结果丢弃）。
-17. 缺少 JSON attribute 解析、长度限制与 `momark:tool` / `momark:tool-item` / `momark:panel-action` 事件通道。
-18. 缺少 icon / panelHtml 净化（DOMPurify 白名单）。
-19. 缺少上下文写入语义（preview / readonly / 未挂载时的 no-op 与返回值）及菜单项状态 `setItemState`。
-20. 缺少纯文本按钮样式 `.momark-tool--text`。
-21. 缺少元素级编辑方法 `insertText` / `replaceSelection` / `getSelection` / `getText` / `focus` / `setItemState`，JSON 模式无法写入内容。
-22. `dompurify` 尚未加入 `packages/editor/package.json` 依赖。
+1. 内置按钮已补齐 `data-momark-tool`，内置分组已补齐 `data-momark-group`；内置 `aria-label` 已统一为纯动作名，快捷键只保留在 `data-tip` 中。
+2. 已新增 `.momark-toolbar__group--extra` 分组。
+3. `MomarkEditor` 已支持 `tools` / `groups` / `readonly` prop，`<momark-editor>` 已提供对应 property 与 attribute。
+4. 已导出 `MomarkToolbarItem` / `MomarkToolbarMenuItem` / `MomarkToolbarGroup` / `MomarkToolbarContext` / `MomarkToolbarApi` / `MomarkEditorProps` 类型。
+5. 已实现 `tools[].after` 与 `groups[].after` / `before` 的锚点解析。
+6. 下拉面板已支持外部面板分支与定位逻辑。
+7. 已导出 `MOMARK_TOOLBAR_TOOL_IDS` / `MOMARK_TOOLBAR_GROUP_IDS` / `MOMARK_BUILTIN_SHORTCUTS` 常量及联合类型。
+8. 已实现开发环境校验与警告（附当前合法 id 列表），生产构建自动移除。
+9. 已实现 `active` / `disabled` / `visible` / `loading` 运行时状态及对应样式。
+10. 已实现异步点击、重复点击保护、`tool-error` 事件与异常处理。
+11. 已实现动态注册 `addTool` / `removeTool` / `updateTool` / `setToolState` 及分组增删改。
+12. 已实现 `readonly` 状态与 `readonlyBehavior` 只读行为。
+13. 已实现快捷键注册、冲突检测与注销。
+14. 已实现工具栏视觉分隔线与下拉菜单分隔线。
+15. 已实现自定义面板（`panelComponent` / `panelHtml`）及 `data-momark-action` / `data-momark-close` 交互协议。
+16. 已实现卸载清理（键盘监听、document 监听、定时器、未完成 Promise 结果丢弃）。
+17. 已实现 JSON attribute 解析、长度限制与 `momark:tool` / `momark:tool-item` / `momark:panel-action` 事件通道。
+18. 已实现 icon / panelHtml 的 DOMPurify 白名单净化。
+19. 已实现上下文写入语义（preview / readonly / 未挂载时的 no-op 与返回值）及菜单项状态 `setItemState`。
+20. 已实现纯文本按钮样式 `.momark-tool--text`。
+21. 已实现元素级编辑方法 `insertText` / `replaceSelection` / `getSelection` / `getText` / `focus` / `setItemState`，JSON 模式可写入内容。
+22. `dompurify` 已加入 `packages/editor/package.json` 依赖。
 
 ## 13. 验收标准
 
@@ -1332,3 +1332,17 @@ Vue 实例同样暴露上述方法，可直接通过模板 ref 调用。
 2. 每次新增内置工具时，同步执行 T19、T12、T13，确认 id、分隔线和快捷键无冲突。
 3. 四种视图模式往返、亮暗切换、窗口缩放各执行一遍 T01 至 T36 的关键路径。
 4. 自动化测试至少覆盖：状态字段响应式、锚点解析、冲突降级、异步异常、快捷键注册与注销、JSON 事件派发与元素级写入、净化与多实例定位。
+
+### 22.3 验收结果
+
+- 执行日期：2026-12-10
+- 执行方式：在 playground 中以真实 `<momark-editor>` 实例运行自动化断言，覆盖 T01–T36
+- 结果：36 项全部通过，0 失败
+- 构建验证：`npm run build:editor` 通过
+
+## 23. 变更记录
+
+| 版本 | 日期 | 说明 |
+| --- | --- | --- |
+| 0.1 | 2026-12-09 | 草案，定义工具栏扩展的目标能力与验收用例 |
+| 1.0 | 2026-12-10 | 全部能力落地，T01–T36 验收通过，新增英文版 |

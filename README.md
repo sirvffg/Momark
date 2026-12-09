@@ -116,6 +116,21 @@ npm run dev
 
 发布打包（Windows）：`powershell -ExecutionPolicy Bypass -File .\build.ps1`。产物在 `release/`：demo / SDK / 编辑器 / 完整包四个 zip，以及 `release/npm/` 下的 `momark-core-*.tgz`、`momark-theme-*.tgz`、`momark-sdk-*.tgz`、`momark-editor-*.tgz`，可直接安装或按 core → theme → sdk → editor 顺序发布。
 
+## npm 包
+
+| 包名 | 版本 | 说明 |
+| --- | --- | --- |
+| [`@momark/core`](https://www.npmjs.com/package/@momark/core) | 0.1.1 | 渲染内核（GFM 扩展、KaTeX、Mermaid、ECharts、Graphviz、abc、draw.io） |
+| [`@momark/theme`](https://www.npmjs.com/package/@momark/theme) | 0.1.1 | 主题样式（`--momark-*` CSS 变量、代码配色） |
+| [`@momark/sdk`](https://www.npmjs.com/package/@momark/sdk) | 0.1.1 | 前台渲染 SDK（`render` / `[data-momark]`） |
+| [`@momark/editor`](https://www.npmjs.com/package/@momark/editor) | 0.1.1 | 编辑器组件（Vue 3 组件 + Web Component） |
+
+```bash
+npm i @momark/core @momark/theme @momark/sdk @momark/editor
+```
+
+只做前台渲染时安装 `@momark/core` + `@momark/theme` + `@momark/sdk` 即可；`@momark/editor` 依赖前三个包。
+
 ## 接入方式
 
 按场景选择入口，完整参数、启动导入与保存配置统一整理在配置文档里：

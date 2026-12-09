@@ -1667,6 +1667,21 @@ function withToolOverride(entry: MomarkToolbarEntry): MomarkToolbarEntry | null 
       })
     }
   }
+  if (tool.items) {
+    const seenItemIds = new Set<string>()
+    tool = {
+      ...tool,
+      items: tool.items.filter((item) => {
+        if (isSeparator(item)) return true
+        if (seenItemIds.has(item.id)) {
+          warn(`工具「${tool.id}」的菜单项 id「${item.id}」重复，保留先声明者`)
+          return false
+        }
+        seenItemIds.add(item.id)
+        return true
+      })
+    }
+  }
   return tool
 }
 
@@ -1686,7 +1701,12 @@ const effectiveGroups = computed<MomarkToolbarGroup[]>(() => {
   for (const group of merged) {
     const override = groupOverrides.value.get(group.id)
     if (override?.removed) continue
-    result.push(override?.patch ? { ...group, ...override.patch } : group)
+    const tools: MomarkToolbarEntry[] = []
+    for (const entry of group.tools ?? []) {
+      const next = withToolOverride(entry)
+      if (next) tools.push(next)
+    }
+    result.push({ ...(override?.patch ? { ...group, ...override.patch } : group), tools })
   }
   return result
 })
@@ -1977,11 +1997,22 @@ watch(
 
 watch(
   () => props.state.mode,
-  (mode) => {
-    if (mode === 'preview') {
-      dropdown.value = null
-      externalPanel.value = null
-    }
+  () => {
+    dropdown.value = null
+    externalPanel.value = null
+  }
+)
+
+// 面板所属工具被禁用、隐藏或移除时关闭面板
+watch(
+  () => toolbarLayout.value.allTools
+    .map((tool) => `${tool.id}:${tool.visible !== false}:${!tool.disabled}`)
+    .join('|'),
+  () => {
+    const openId = externalPanel.value
+    if (!openId) return
+    const tool = toolbarLayout.value.allTools.find((item) => item.id === openId)
+    if (!tool || tool.visible === false || tool.disabled) externalPanel.value = null
   }
 )
 
