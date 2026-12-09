@@ -14,6 +14,8 @@
 10. [Deployment](#s10)
 11. [Choosing an Integration](#s11)
 
+Related docs: [Momark Toolbar Extension Specification](./Momark-Toolbar-Extension-Specification.md) · [Momark 工具栏扩展规格](./Momark工具栏扩展规格.md)
+
 ---
 
 ## <a name="s1"></a>1. Integration Methods Overview

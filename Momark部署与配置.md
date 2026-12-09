@@ -14,6 +14,8 @@
 10. [部署要求](#s10)
 11. [快速选型建议](#s11)
 
+相关文档：[Momark 工具栏扩展规格](./Momark工具栏扩展规格.md) · [Momark Toolbar Extension Specification](./Momark-Toolbar-Extension-Specification.md)
+
 ---
 
 ## <a name="s1"></a>1. 接入方式一览
