@@ -1,0 +1,865 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Momark 工具栏扩展规格测试</title>
+    <style>
+      html, body { margin: 0; background: #f4f5f7; font: 13px/1.6 system-ui, sans-serif; }
+      #summary { position: sticky; top: 0; z-index: 100; padding: 10px 14px; background: #1f2430; color: #fff; }
+      #stage { padding: 10px; }
+      #stage > momark-editor { display: block; height: 320px; margin-bottom: 8px; }
+      table { border-collapse: collapse; width: 100%; background: #fff; }
+      th, td { border: 1px solid #dfe2e8; padding: 5px 8px; text-align: left; vertical-align: top; }
+      tr.pass td:first-child { color: #167a3d; font-weight: 700; }
+      tr.fail td:first-child { color: #b3261e; font-weight: 700; }
+      #outside { position: fixed; right: 10px; bottom: 10px; z-index: 101; }
+    </style>
+  </head>
+  <body>
+    <div id="summary">运行中…</div>
+    <div id="stage"></div>
+    <button id="outside" type="button">编辑器外部按钮</button>
+    <table>
+      <thead><tr><th style="width:64px">用例</th><th style="width:150px">场景</th><th style="width:70px">结果</th><th>详情</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <script type="module">
+      import { defineMomarkElement } from '@momark/editor'
+
+      defineMomarkElement()
+
+      const stage = document.getElementById('stage')
+      const rows = document.getElementById('rows')
+      const summary = document.getElementById('summary')
+      const results = []
+      window.__RESULTS__ = results
+
+      const wait = (ms = 60) => new Promise((resolve) => setTimeout(resolve, ms))
+      const byTool = (el, id) => el.querySelector(`[data-momark-tool="${id}"]`)
+      const toolOrder = (el) => [...el.querySelectorAll('[data-momark-tool]')].map((node) => node.dataset.momarkTool)
+      const groupOf = (el, id) => byTool(el, id)?.closest('[data-momark-group]')?.dataset.momarkGroup ?? null
+      const groupOrder = (el) => [...el.querySelectorAll('[data-momark-group]')].map((node) => node.dataset.momarkGroup)
+      const panelOf = (el, id) => el.querySelector(`[data-momark-panel="${id}"]`)
+      const itemOf = (el, id, text) => [...(panelOf(el, id)?.querySelectorAll('button') ?? [])].find((node) => node.textContent.trim().includes(text))
+      const clickMode = (el, label) => {
+        const button = [...el.querySelectorAll('.momark-segmented button')].find((node) => node.textContent.trim() === label)
+        button?.click()
+      }
+
+      function make(attrs = {}, props = {}, value = '# 标题\n\n正文内容') {
+        const el = document.createElement('momark-editor')
+        el.setAttribute('default-mode', 'edit')
+        el.setAttribute('value', attrs.value ?? value)
+        for (const [name, val] of Object.entries(attrs)) {
+          if (name !== 'value') el.setAttribute(name, val)
+        }
+        if (props) Object.assign(el, props)
+        stage.appendChild(el)
+        return el
+      }
+
+      function assert(condition, message) {
+        if (!condition) throw new Error(message)
+      }
+
+      function equal(actual, expected, message) {
+        if (actual !== expected) {
+          throw new Error(`${message}：期望 ${JSON.stringify(expected)}，实际 ${JSON.stringify(actual)}`)
+        }
+      }
+
+      function press(target, options) {
+        const event = new KeyboardEvent('keydown', {
+          bubbles: true,
+          cancelable: true,
+          ctrlKey: Boolean(options.ctrl),
+          altKey: Boolean(options.alt),
+          shiftKey: Boolean(options.shift),
+          metaKey: Boolean(options.meta),
+          key: options.key
+        })
+        target.dispatchEvent(event)
+        return event
+      }
+
+      function pressInEditor(el, options) {
+        const target = el.querySelector('.cm-content') ?? el
+        return press(target, options)
+      }
+
+      async function run(id, name, fn) {
+        let detail = ''
+        try {
+          detail = (await fn()) || ''
+          results.push({ id, name, status: 'PASS', detail })
+        } catch (error) {
+          results.push({ id, name, status: 'FAIL', detail: String(error?.message ?? error) })
+        }
+        stage.innerHTML = ''
+        await wait(40)
+      }
+
+      /* T01 默认注入 */
+      await run('T01', '默认注入', async () => {
+        const el = make({}, { tools: [{ id: 't01', label: 'T01 工具' }] })
+        await wait()
+        assert(byTool(el, 't01'), '未渲染 t01')
+        equal(groupOf(el, 't01'), 'extra', '落点分组')
+        assert(byTool(el, 't01').classList.contains('momark-tool'), '缺少 momark-tool 类')
+        equal(byTool(el, 't01').getAttribute('aria-label'), 'T01 工具', 'aria-label')
+        equal(byTool(el, 't01').getAttribute('data-tip'), 'T01 工具', 'data-tip')
+        const builtinHeight = byTool(el, 'bold').getBoundingClientRect().height
+        equal(byTool(el, 't01').getBoundingClientRect().height, builtinHeight, '按钮高度')
+        return 'extra 组、class/aria/data-tip 与内置一致'
+      })
+
+      /* T02 按钮后插入 */
+      await run('T02', '按钮后插入', async () => {
+        const el = make({}, { tools: [{ id: 't02', label: 'T02', after: 'insert' }] })
+        await wait()
+        equal(groupOf(el, 't02'), 'inline', '归属分组')
+        const order = toolOrder(el)
+        equal(order[order.indexOf('insert') + 1], 't02', '紧跟插入按钮')
+        return '位于 insert 之后、inline 组'
+      })
+
+      /* T03 同锚点多工具 */
+      await run('T03', '同锚点多工具', async () => {
+        const el = make({}, {
+          tools: [
+            { id: 't03a', label: 'A', after: 'insert' },
+            { id: 't03b', label: 'B', after: 'insert' }
+          ]
+        })
+        await wait()
+        const order = toolOrder(el)
+        equal(order[order.indexOf('insert') + 1], 't03a', '第一个工具')
+        equal(order[order.indexOf('insert') + 2], 't03b', '第二个工具')
+        return '顺序 A、B 与数组一致'
+      })
+
+      /* T04 链式锚定 */
+      await run('T04', '链式锚定', async () => {
+        const el = make({}, {
+          tools: [
+            { id: 't04b', label: 'B', after: 'insert' },
+            { id: 't04c', label: 'C', after: 't04b' }
+          ]
+        })
+        await wait()
+        const order = toolOrder(el)
+        const start = order.indexOf('insert')
+        equal(order[start + 1], 't04b', 'B 位置')
+        equal(order[start + 2], 't04c', 'C 位置')
+        return '顺序 insert、B、C'
+      })
+
+      /* T05 自定义分组 */
+      await run('T05', '自定义分组', async () => {
+        const el = make({}, {
+          tools: [],
+          groups: [{ id: 'g05', label: 'G05', after: 'media', tools: [{ id: 't05', label: 'T05' }] }]
+        })
+        await wait()
+        const groups = groupOrder(el)
+        equal(groups[groups.indexOf('media') + 1], 'g05', '分组落点')
+        equal(groupOf(el, 't05'), 'g05', '组内工具归属')
+        return 'g05 整体位于 media 之后'
+      })
+
+      /* T06 空分组 */
+      await run('T06', '空分组', async () => {
+        const el = make({}, {
+          groups: [{ id: 'g06', after: 'media', tools: [{ id: 't06', label: 'T06', visible: false }] }]
+        })
+        await wait()
+        assert(!el.querySelector('[data-momark-group="g06"]'), '空分组仍被渲染')
+        return '分组不渲染，无残留'
+      })
+
+      /* T07 状态响应式 */
+      await run('T07', '状态响应式', async () => {
+        const el = make({}, { tools: [{ id: 't07', label: 'T07', after: 'insert' }] })
+        await wait()
+        const node = byTool(el, 't07')
+        assert(node, '未渲染')
+        el.setToolState('t07', { active: true })
+        await wait()
+        assert(node.classList.contains('is-active'), 'active 未生效')
+        equal(node.getAttribute('aria-pressed'), 'true', 'aria-pressed')
+        equal(byTool(el, 't07'), node, '状态更新后节点被重建')
+        el.setToolState('t07', { disabled: true })
+        await wait()
+        assert(node.disabled && node.classList.contains('is-disabled'), 'disabled 未生效')
+        el.setToolState('t07', { loading: true, disabled: false })
+        await wait()
+        assert(node.classList.contains('is-loading') && node.querySelector('.momark-tool__spinner'), 'loading 未生效')
+        equal(byTool(el, 't07'), node, 'loading 时节点被重建')
+        el.setToolState('t07', { visible: false })
+        await wait()
+        assert(!byTool(el, 't07'), 'visible:false 仍渲染')
+        return 'active/disabled/loading/visible 原地更新，节点未重建'
+      })
+
+      /* T08 异步成功 */
+      await run('T08', '异步成功', async () => {
+        let count = 0
+        const el = make({}, {
+          tools: [{
+            id: 't08',
+            label: 'T08',
+            onClick: () => {
+              count += 1
+              return new Promise((resolve) => setTimeout(resolve, 160))
+            }
+          }]
+        })
+        await wait()
+        byTool(el, 't08').click()
+        await wait(30)
+        assert(byTool(el, 't08').classList.contains('is-loading'), '执行期间无 loading')
+        byTool(el, 't08').click()
+        await wait(30)
+        equal(count, 1, '重复点击未被丢弃')
+        await wait(200)
+        assert(!byTool(el, 't08').classList.contains('is-loading'), '结束后 loading 未恢复')
+        return 'loading 生效、重复点击丢弃、成功后恢复'
+      })
+
+      /* T09 异步失败 */
+      await run('T09', '异步失败', async () => {
+        let errorEvent = null
+        const el = make({}, {
+          tools: [{ id: 't09', label: 'T09', onClick: () => Promise.reject(new Error('boom')) }]
+        })
+        el.addEventListener('momark:tool-error', (event) => { errorEvent = event.detail })
+        await wait()
+        byTool(el, 't09').click()
+        await wait(120)
+        assert(errorEvent, '未派发 tool-error')
+        equal(errorEvent.id, 't09', '错误事件 id')
+        assert(!byTool(el, 't09').classList.contains('is-loading'), '失败后 loading 未恢复')
+        return 'tool-error 派发，状态恢复'
+      })
+
+      /* T10 动态注册 */
+      await run('T10', '动态注册', async () => {
+        const el = make({}, { tools: [] })
+        await wait()
+        equal(el.addTool({ id: 't10', label: '旧名', after: 'insert' }), true, 'addTool 返回值')
+        await wait()
+        assert(byTool(el, 't10'), '新增未渲染')
+        equal(groupOf(el, 't10'), 'inline', '新增落点')
+        equal(el.updateTool('t10', { label: '新名' }), true, 'updateTool 返回值')
+        await wait()
+        equal(byTool(el, 't10').getAttribute('aria-label'), '新名', '更新未生效')
+        equal(el.removeTool('t10'), true, 'removeTool 返回值')
+        await wait()
+        assert(!byTool(el, 't10'), '移除未生效')
+        return 'add/update/remove 即时生效'
+      })
+
+      /* T11 卸载清理 */
+      await run('T11', '卸载清理', async () => {
+        let ctx = null
+        const el = make({}, {
+          tools: [
+            { id: 't11action', label: 'T11', onClick: (value) => { ctx = value } },
+            { id: 't11panel', label: '面板', items: [{ id: 'x', label: 'X' }] }
+          ]
+        })
+        await wait()
+        byTool(el, 't11action').click()
+        await wait(40)
+        assert(ctx, '未捕获 ctx')
+        equal(ctx.insert('A'), true, '移除前 ctx.insert')
+        const beforeRemove = el.getText()
+
+        byTool(el, 't11panel').click()
+        await wait(80)
+        assert(panelOf(el, 't11panel'), '面板未展开')
+
+        equal(el.removeTool('t11panel'), true, 'removeTool 面板工具')
+        await wait()
+        assert(!panelOf(el, 't11panel'), '移除后面板未关闭')
+
+        equal(el.removeTool('t11action'), true, 'removeTool 动作工具')
+        await wait()
+        assert(!byTool(el, 't11action'), '移除后按钮仍在')
+        equal(ctx.insert('B'), false, '移除后 ctx 仍可写入')
+        ctx.setState({ active: true })
+        equal(ctx.getText(), '', '移除后 ctx.getText 应为空')
+        assert(beforeRemove.includes('A'), '移除前写入失败')
+        return '面板关闭、按钮移除、ctx 失效且 setState 空操作'
+      })
+
+      /* T12 分隔线 */
+      await run('T12', '分隔线', async () => {
+        const el = make({}, {
+          tools: [
+            { id: 't12a', label: 'A' },
+            { id: 't12s', type: 'separator', after: 't12a' },
+            { id: 't12b', label: 'B', after: 't12a' }
+          ],
+          groups: [{
+            id: 'g12',
+            tools: [
+              { type: 'separator', id: 'g12s1' },
+              { id: 't12c', label: 'C' },
+              { type: 'separator', id: 'g12s2' }
+            ]
+          }]
+        })
+        await wait()
+        const nodes = [...el.querySelectorAll('[data-momark-group="extra"] [data-momark-tool], [data-momark-group="extra"] .momark-toolbar__sep')]
+        const kinds = nodes.map((node) => node.classList.contains('momark-toolbar__sep') ? '[sep]' : node.dataset.momarkTool)
+        equal(kinds.join(','), 't12a,[sep],t12b', 'extra 组内顺序')
+        const extra = el.querySelector('[data-momark-group="extra"]')
+        equal(extra.querySelectorAll('.momark-toolbar__sep').length, 1, 'extra 分隔线数量')
+        const custom = el.querySelector('[data-momark-group="g12"]')
+        equal(custom.querySelectorAll('.momark-toolbar__sep').length, 0, '组首组尾分隔线未移除')
+        return '工具间渲染竖线，组首组尾不渲染'
+      })
+
+      /* T13 快捷键 */
+      await run('T13', '快捷键', async () => {
+        let count = 0
+        const el = make({}, {
+          tools: [
+            { id: 't13', label: 'T13', shortcut: 'Mod+Alt+Y', onClick: () => { count += 1 } },
+            { id: 't13conflict', label: '冲突', shortcut: 'Mod+B', onClick: () => { count += 10 } }
+          ]
+        })
+        await wait()
+        pressInEditor(el, { key: 'y', ctrl: true, alt: true })
+        await wait(30)
+        equal(count, 1, '编辑器内快捷键未触发')
+        document.getElementById('outside').focus()
+        press(document.getElementById('outside'), { key: 'y', ctrl: true, alt: true })
+        await wait(30)
+        equal(count, 1, '失焦后仍触发')
+        pressInEditor(el, { key: 'b', ctrl: true })
+        await wait(30)
+        equal(count, 1, '与内置 Mod+B 冲突仍触发')
+        return '聚焦触发、失焦不触发、内置冲突优先'
+      })
+
+      /* T14 下拉键盘 */
+      await run('T14', '下拉键盘', async () => {
+        const el = make({}, {
+          tools: [{
+            id: 't14',
+            label: 'T14',
+            items: [
+              { id: 'a', label: '项 A' },
+              { id: 'b', label: '项 B', disabled: true },
+              { id: 'c', label: '项 C' }
+            ]
+          }]
+        })
+        await wait()
+        const trigger = byTool(el, 't14')
+        trigger.click()
+        await wait(90)
+        const panel = panelOf(el, 't14')
+        assert(panel, '面板未展开')
+        equal(document.activeElement?.textContent.trim(), '项 A', '打开后焦点不在首项')
+        press(document.activeElement, { key: 'ArrowDown' })
+        await wait(30)
+        equal(document.activeElement?.textContent.trim(), '项 C', 'ArrowDown 未跳过禁用项')
+        press(document.activeElement, { key: 'Home' })
+        await wait(20)
+        equal(document.activeElement?.textContent.trim(), '项 A', 'Home 未回首项')
+        press(document.activeElement, { key: 'End' })
+        await wait(20)
+        equal(document.activeElement?.textContent.trim(), '项 C', 'End 未到末项')
+        press(document.activeElement, { key: 'Escape' })
+        await wait(40)
+        assert(!panelOf(el, 't14'), 'Escape 未关闭面板')
+        equal(document.activeElement, trigger, 'Escape 未归还焦点')
+        return 'Arrow/Home/End/Escape 与禁用项跳过正确'
+      })
+
+      /* T15 下拉关闭 */
+      await run('T15', '下拉关闭', async () => {
+        const el = make({}, {
+          tools: [
+            { id: 't15a', label: '15A', items: [{ id: 'x', label: 'X' }] },
+            { id: 't15b', label: '15B', items: [{ id: 'y', label: 'Y' }] }
+          ]
+        })
+        await wait()
+        byTool(el, 't15a').click()
+        await wait(80)
+        assert(panelOf(el, 't15a'), '首次未展开')
+        document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+        await wait(40)
+        assert(!panelOf(el, 't15a'), '点击外部未关闭')
+        byTool(el, 't15a').click()
+        await wait(80)
+        byTool(el, 't15b').click()
+        await wait(80)
+        assert(!panelOf(el, 't15a') && panelOf(el, 't15b'), '切换触发器时面板未互斥')
+        clickMode(el, '分屏')
+        await wait(80)
+        assert(!panelOf(el, 't15b'), '切换模式未关闭面板')
+        return '外点/切换触发器/切换模式均关闭且面板唯一'
+      })
+
+      /* T16 菜单项状态 */
+      await run('T16', '菜单项状态', async () => {
+        const el = make({}, {
+          tools: [{
+            id: 't16',
+            label: 'T16',
+            items: [
+              { id: 'active', label: '激活项', active: true },
+              { id: 'disabled', label: '禁用项', disabled: true },
+              { id: 'loading', label: '加载项', loading: true },
+              { id: 'danger', label: '危险项', danger: true },
+              { id: 'hidden', label: '隐藏项', visible: false }
+            ]
+          }]
+        })
+        await wait()
+        byTool(el, 't16').click()
+        await wait(80)
+        const active = itemOf(el, 't16', '激活项')
+        const disabled = itemOf(el, 't16', '禁用项')
+        const loading = itemOf(el, 't16', '加载项')
+        const danger = itemOf(el, 't16', '危险项')
+        assert(active.classList.contains('is-active') && active.getAttribute('aria-current') === 'true', 'active 项状态错误')
+        assert(disabled.disabled && disabled.classList.contains('is-disabled'), 'disabled 项状态错误')
+        assert(loading.classList.contains('is-loading') && loading.querySelector('.momark-tool__spinner'), 'loading 项状态错误')
+        assert(danger.classList.contains('momark-toolbar__panel__item--danger'), 'danger 项样式缺失')
+        assert(!itemOf(el, 't16', '隐藏项'), 'visible:false 项仍渲染')
+        return 'active/disabled/loading/danger/hidden 均正确'
+      })
+
+      /* T17 只读模式 */
+      await run('T17', '只读模式', async () => {
+        const el = make({ readonly: '' }, {
+          tools: [
+            { id: 't17d', label: '默认禁用' },
+            { id: 't17h', label: '隐藏', readonlyBehavior: 'hide' },
+            { id: 't17a', label: '始终可用', readonlyBehavior: 'always' }
+          ]
+        })
+        await wait()
+        assert(byTool(el, 'bold').disabled, '加粗未禁用')
+        assert(!byTool(el, 'export').disabled, '导出被禁用')
+        assert(!byTool(el, 'outline').disabled, '大纲被禁用')
+        assert(byTool(el, 't17d').disabled, '外部默认行为未禁用')
+        assert(!byTool(el, 't17h'), 'readonlyBehavior:hide 仍渲染')
+        assert(!byTool(el, 't17a').disabled, 'readonlyBehavior:always 被禁用')
+        equal(el.insertText('x'), false, '只读写入应返回 false')
+        el.removeAttribute('readonly')
+        await wait()
+        assert(!byTool(el, 'bold').disabled, '移除 readonly 后未恢复')
+        return '内置与外部 readonlyBehavior 正确，写入返回 false'
+      })
+
+      /* T18 溢出 */
+      await run('T18', '溢出与吸顶', async () => {
+        const tools = Array.from({ length: 36 }, (_, index) => ({ id: `t18-${index}`, label: `工具 ${index}` }))
+        const el = make({}, { tools })
+        await wait(260)
+        const row = el.querySelector('.momark-toolbar__row')
+        assert(row.scrollWidth > row.clientWidth, '未产生横向溢出')
+        const pin = el.querySelector('.momark-toolbar__group--pin')
+        equal(getComputedStyle(pin).position, 'sticky', 'pin 组未吸顶')
+        const scroll = el.querySelector('.momark-toolbar__scroll')
+        assert(scroll && getComputedStyle(scroll).display !== 'none', '悬浮滚动条未显示')
+        return `scrollWidth ${row.scrollWidth} > clientWidth ${row.clientWidth}，pin sticky，悬浮滚动条可见`
+      })
+
+      /* T19 ID 冲突 */
+      await run('T19', 'ID 冲突', async () => {
+        const el = make({}, {
+          tools: [
+            { id: 'dup', label: '先声明' },
+            { id: 'dup', label: '后声明' },
+            { id: 'bold', label: '占用内置' },
+            { id: 'Bad Id', label: '非法' },
+            {
+              id: 't19menu',
+              label: '菜单',
+              items: [{ id: 'same', label: '第一项' }, { id: 'same', label: '第二项' }]
+            }
+          ]
+        })
+        await wait()
+        const dupButtons = [...el.querySelectorAll('[data-momark-tool="dup"]')]
+        equal(dupButtons.length, 1, '重复 id 数量')
+        equal(dupButtons[0].getAttribute('aria-label'), '先声明', '未保留先声明者')
+        equal(byTool(el, 'bold').getAttribute('aria-label'), '加粗', '内置 bold 被覆盖')
+        assert(!byTool(el, 'Bad Id'), '非法 id 被渲染')
+        byTool(el, 't19menu').click()
+        await wait(80)
+        equal(panelOf(el, 't19menu').querySelectorAll('button').length, 1, '重复菜单项未去重')
+        return '重复/内置/非法 id 与重复菜单项均按先声明降级'
+      })
+
+      /* T20 主题适配 */
+      await run('T20', '主题适配', async () => {
+        const light = make({ theme: 'light' }, { tools: [{ id: 't20', label: 'T20' }] })
+        await wait()
+        const lightColor = getComputedStyle(byTool(light, 'bold')).color
+        stage.innerHTML = ''
+        const dark = make({ theme: 'dark' }, { tools: [{ id: 't20', label: 'T20' }] })
+        await wait()
+        const darkColor = getComputedStyle(byTool(dark, 'bold')).color
+        assert(lightColor !== darkColor, '亮暗主题颜色相同')
+        const win = dark.querySelector('.momark-window')
+        for (const theme of ['mist', 'sakura', 'green', 'warm']) {
+          win.setAttribute('data-editor-theme', theme)
+          const danger = getComputedStyle(win).getPropertyValue('--momark-danger').trim()
+          assert(danger !== '', `${theme} 主题缺少 --momark-danger`)
+        }
+        return '亮暗颜色不同，5 套主题 danger 变量可解析'
+      })
+
+      /* T21 多实例 */
+      await run('T21', '多实例', async () => {
+        const a = make({}, { tools: [{ id: 'multi', label: '实例 A' }] })
+        const b = make({}, { tools: [{ id: 'multi', label: '实例 B' }] })
+        await wait()
+        equal(a.querySelector('[data-momark-tool="multi"]').getAttribute('aria-label'), '实例 A', '实例 A 定位')
+        equal(b.querySelector('[data-momark-tool="multi"]').getAttribute('aria-label'), '实例 B', '实例 B 定位')
+        equal(document.querySelectorAll('[id^="momark-tool"]').length, 0, '存在重复的 HTML id')
+        return '各根内唯一定位，无 momark-tool HTML id'
+      })
+
+      /* T22 自定义面板 */
+      await run('T22', '自定义面板', async () => {
+        let action = null
+        const el = make({
+          tools: JSON.stringify([{
+            id: 't22',
+            label: '自定义',
+            panel: 'custom',
+            panelHtml: '<div><button data-momark-action="run" data-momark-close="1">执行</button></div>'
+          }])
+        })
+        el.addEventListener('momark:panel-action', (event) => { action = event.detail })
+        await wait()
+        byTool(el, 't22').click()
+        await wait(80)
+        const panel = panelOf(el, 't22')
+        assert(panel && panel.classList.contains('momark-toolbar__panel--custom'), '自定义面板外壳错误')
+        panel.querySelector('button').click()
+        await wait(60)
+        equal(action?.toolId, 't22', 'toolId')
+        equal(action?.action, 'run', 'action')
+        equal(action?.close, true, 'close')
+        assert(!panelOf(el, 't22'), 'data-momark-close 未关闭面板')
+        return '外壳定位正确，action 与 close 正确'
+      })
+
+      /* T23 JSON attribute 注入 */
+      await run('T23', 'JSON attribute 注入', async () => {
+        let event = null
+        const el = make({
+          tools: JSON.stringify([{ id: 't23', label: 'JSON 工具', after: 'insert' }])
+        })
+        el.addEventListener('momark:tool', (e) => { event = e.detail })
+        await wait()
+        assert(byTool(el, 't23'), 'attribute 工具未渲染')
+        equal(groupOf(el, 't23'), 'inline', 'attribute 锚点未生效')
+        byTool(el, 't23').click()
+        await wait(40)
+        equal(event?.id, 't23', '未派发 momark:tool')
+        return 'attribute 渲染与事件派发正常'
+      })
+
+      /* T24 attribute 解析失败 */
+      await run('T24', 'attribute 解析失败', async () => {
+        const el = make({ tools: JSON.stringify([{ id: 't24old', label: '旧配置' }]) })
+        await wait()
+        el.setAttribute('tools', '{oops')
+        await wait()
+        assert(byTool(el, 't24old'), '非法 JSON 覆盖了旧配置')
+        const huge = JSON.stringify([{ id: 'huge', label: 'x'.repeat(70000) }])
+        el.setAttribute('tools', huge)
+        await wait()
+        assert(byTool(el, 't24old'), '超长 attribute 覆盖了旧配置')
+        el.setAttribute('tools', JSON.stringify([{ id: 't24new', label: '新配置' }]))
+        await wait()
+        assert(!byTool(el, 't24old') && byTool(el, 't24new'), '合法新值未替换')
+        return '非法/超长保留旧配置，合法值整条替换'
+      })
+
+      /* T25 菜单事件模式 */
+      await run('T25', '菜单事件模式', async () => {
+        let event = null
+        const el = make({
+          tools: JSON.stringify([{
+            id: 't25',
+            label: '菜单',
+            items: [{ id: 'first', label: '第一项' }, { id: 'second', label: '第二项' }]
+          }])
+        })
+        el.addEventListener('momark:tool-item', (e) => { event = e.detail })
+        await wait()
+        byTool(el, 't25').click()
+        await wait(80)
+        itemOf(el, 't25', '第二项').click()
+        await wait(40)
+        equal(event?.toolId, 't25', 'toolId')
+        equal(event?.itemId, 'second', 'itemId')
+        assert(!panelOf(el, 't25'), '命中后未关闭面板')
+        return 'momark:tool-item detail 正确'
+      })
+
+      /* T26 panelHtml 动作 */
+      await run('T26', 'panelHtml 动作', async () => {
+        let event = null
+        const el = make({
+          tools: JSON.stringify([{
+            id: 't26',
+            label: '动作',
+            panel: 'custom',
+            panelHtml: '<div><button data-momark-action="keep">保留</button><button data-momark-close="1">关闭</button></div>'
+          }])
+        })
+        el.addEventListener('momark:panel-action', (e) => { event = e.detail })
+        await wait()
+        byTool(el, 't26').click()
+        await wait(80)
+        panelOf(el, 't26').querySelector('[data-momark-action="keep"]').click()
+        await wait(40)
+        equal(event?.close, false, '未带 close 时 close 应为 false')
+        assert(panelOf(el, 't26'), '未带 close 却关闭了面板')
+        panelOf(el, 't26').querySelector('[data-momark-close]').click()
+        await wait(40)
+        assert(!panelOf(el, 't26'), 'data-momark-close 未关闭')
+        return 'action close 取值与关闭行为正确'
+      })
+
+      /* T27 净化 */
+      await run('T27', '净化', async () => {
+        window.__xss = 0
+        const el = make({
+          tools: JSON.stringify([{
+            id: 't27',
+            label: '净化',
+            icon: '<svg viewBox="0 0 24 24"><scr' + 'ipt>window.__xss=1</scr' + 'ipt><path d="M0 0h24v24H0z"/></svg>',
+            panel: 'custom',
+            panelHtml: '<div><img src="x" onerror="window.__xss=1"><scr' + 'ipt>window.__xss=1</scr' + 'ipt><a href="javascript:alert(1)">链接</a></div>'
+          }])
+        })
+        await wait()
+        const button = byTool(el, 't27')
+        assert(!button.querySelector('script'), '图标中的 script 未被移除')
+        button.click()
+        await wait(80)
+        const panel = panelOf(el, 't27')
+        assert(!panel.querySelector('script'), 'panelHtml 中的 script 未被移除')
+        assert(!panel.querySelector('[onerror]'), 'on* 属性未被移除')
+        assert(!panel.querySelector('[href^="javascript"]'), 'javascript: 链接未被移除')
+        equal(window.__xss, 0, '脚本被执行')
+        return 'script / on* / javascript: 均被净化'
+      })
+
+      /* T28 纯文本按钮 */
+      await run('T28', '纯文本按钮', async () => {
+        const label = '这是一个非常非常长的发布按钮文案用于验证截断'
+        const el = make({}, { tools: [{ id: 't28', label }] })
+        await wait()
+        const button = byTool(el, 't28')
+        assert(button.classList.contains('momark-tool--text'), '缺少 momark-tool--text')
+        equal(button.getAttribute('aria-label'), label, '读屏文案不完整')
+        equal(button.querySelector('.momark-tool__label').textContent, label, '文本节点错误')
+        assert(!button.querySelector('svg'), '文本按钮不应有图标')
+        return '文本按钮类名与 aria-label 正确'
+      })
+
+      /* T29 预览模式 */
+      await run('T29', '预览模式', async () => {
+        const el = make({}, { tools: [{ id: 't29', label: 'T29', active: true }] })
+        await wait()
+        clickMode(el, '预览')
+        await wait(120)
+        assert(!el.querySelector('.momark-toolbar'), '预览模式仍渲染工具栏')
+        assert(!byTool(el, 't29'), '预览模式仍渲染外部工具')
+        equal(el.insertText('x'), false, '预览模式写入未返回 false')
+        clickMode(el, '编辑')
+        await wait(160)
+        assert(byTool(el, 't29'), '切回后工具未恢复')
+        assert(byTool(el, 't29').classList.contains('is-active'), '切回后状态未恢复')
+        return '预览无工具栏，切回后配置与状态恢复'
+      })
+
+      /* T30 上下文语义 */
+      await run('T30', '上下文语义', async () => {
+        let ctx = null
+        const el = make({}, { tools: [{ id: 't30', label: 'T30', onClick: (value) => { ctx = value } }] })
+        await wait()
+        byTool(el, 't30').click()
+        await wait(40)
+        assert(ctx, '未捕获 ctx')
+        equal(ctx.mode, 'edit', 'mode')
+        equal(ctx.readonly, false, 'readonly')
+        clickMode(el, '预览')
+        await wait(120)
+        equal(ctx.mode, 'preview', '预览 mode')
+        equal(ctx.insert('x'), false, '预览写入未返回 false')
+        clickMode(el, '编辑')
+        await wait(160)
+        el.readonly = true
+        await wait()
+        equal(ctx.readonly, true, '只读状态')
+        equal(ctx.insert('x'), false, '只读写入未返回 false')
+        assert(ctx.getText().includes('标题'), '只读时 getText 不可用')
+        document.getElementById('outside').focus()
+        const selection = ctx.getSelection()
+        assert(typeof selection.from === 'number' && typeof selection.to === 'number', '失焦选区结构错误')
+        return 'preview/readonly 写入 false，getText 可用，失焦选区可读'
+      })
+
+      /* T31 菜单异步 loading */
+      await run('T31', '菜单异步 loading', async () => {
+        let count = 0
+        const el = make({}, {
+          tools: [{
+            id: 't31',
+            label: 'T31',
+            items: [{
+              id: 'slow',
+              label: '慢任务',
+              onClick: () => {
+                count += 1
+                return new Promise((resolve) => setTimeout(resolve, 150))
+              }
+            }]
+          }]
+        })
+        await wait()
+        byTool(el, 't31').click()
+        await wait(80)
+        const item = itemOf(el, 't31', '慢任务')
+        item.click()
+        await wait(40)
+        assert(panelOf(el, 't31'), '异步执行期间面板被关闭')
+        assert(item.classList.contains('is-loading'), '菜单项未进入 loading')
+        assert(!byTool(el, 't31').classList.contains('is-loading'), '父工具被错误置为 loading')
+        item.click()
+        await wait(30)
+        equal(count, 1, '异步项重复点击未丢弃')
+        await wait(180)
+        assert(!panelOf(el, 't31'), '成功后未按 closeOnClick 关闭')
+        return '面板保持、项级 loading、重复点击丢弃、成功后关闭'
+      })
+
+      /* T32 元素级写入 */
+      await run('T32', '元素级写入', async () => {
+        let changes = 0
+        const el = make({}, {})
+        el.addEventListener('momark:change', () => { changes += 1 })
+        await wait()
+        const content = el.querySelector('.cm-content')
+        content.focus()
+        press(content, { key: 'ArrowRight', shift: true })
+        await wait(40)
+        const selection = el.getSelection()
+        assert(selection.text.length > 0, `未选中文本：${JSON.stringify(selection)}`)
+        const before = el.getText()
+        equal(el.insertText('X'), true, 'insertText 返回值')
+        await wait(60)
+        const after = el.getText()
+        assert(after.length === before.length - selection.text.length + 1, '选区未被替换')
+        assert(after.includes('X'), '写入内容缺失')
+        assert(changes > 0, '未触发 change 事件')
+        equal(el.replaceSelection('Y'), true, 'replaceSelection 返回值')
+        await wait(60)
+        assert(el.getText().includes('Y'), 'replaceSelection 未写入')
+        return `选区 ${JSON.stringify(selection)} 被替换，change 触发 ${changes} 次`
+      })
+
+      /* T33 元素级状态 */
+      await run('T33', '元素级状态', async () => {
+        const el = make({}, {
+          tools: [{ id: 't33', label: 'T33', items: [{ id: 'i1', label: '项一' }, { id: 'i2', label: '项二' }] }]
+        })
+        await wait()
+        equal(el.setItemState('t33', 'i1', { loading: true }), true, 'setItemState 返回值')
+        byTool(el, 't33').click()
+        await wait(80)
+        const item = itemOf(el, 't33', '项一')
+        assert(item.classList.contains('is-loading') && item.querySelector('.momark-tool__spinner'), '菜单项未进入 loading')
+        assert(!byTool(el, 't33').classList.contains('is-loading'), '父工具受影响')
+        equal(el.setItemState('t33', 'missing', { loading: true }), false, '不存在的菜单项应返回 false')
+        return '项级 loading 生效，父工具不变'
+      })
+
+      /* T34 readonly 布尔语义 */
+      await run('T34', 'readonly 布尔语义', async () => {
+        const el = make({ readonly: 'false' })
+        await wait()
+        assert(byTool(el, 'bold').disabled, 'readonly="false" 未按只读处理')
+        el.readonly = false
+        await wait()
+        assert(!byTool(el, 'bold').disabled, 'property=false 未恢复')
+        el.removeAttribute('readonly')
+        el.readonly = true
+        await wait()
+        assert(byTool(el, 'bold').disabled, 'property=true 未生效')
+        el.removeAttribute('readonly')
+        el.readonly = undefined
+        await wait()
+        assert(!byTool(el, 'bold').disabled, '移除后未恢复')
+        return 'attribute 存在即 true，property 优先且可解除'
+      })
+
+      /* T35 items 与自定义面板 */
+      await run('T35', 'items 与自定义面板', async () => {
+        const el = make({
+          tools: JSON.stringify([{
+            id: 't35',
+            label: 'T35',
+            items: [{ id: 'a', label: '菜单项 A' }],
+            panel: 'custom',
+            panelHtml: '<div>自定义内容</div>'
+          }])
+        })
+        await wait()
+        byTool(el, 't35').click()
+        await wait(80)
+        const panel = panelOf(el, 't35')
+        assert(panel.classList.contains('momark-toolbar__panel--menu'), '未优先渲染菜单面板')
+        assert(!panel.classList.contains('momark-toolbar__panel--custom'), '仍渲染了自定义面板')
+        assert(!panel.textContent.includes('自定义内容'), '自定义内容被渲染')
+        return 'items 优先，自定义面板被忽略'
+      })
+
+      /* T36 事件模式快捷键 */
+      await run('T36', '事件模式快捷键', async () => {
+        let event = null
+        const el = make({
+          tools: JSON.stringify([{ id: 't36', label: 'T36', shortcut: 'Mod+Alt+U' }])
+        })
+        el.addEventListener('momark:tool', (e) => { event = e.detail })
+        await wait()
+        pressInEditor(el, { key: 'u', ctrl: true, alt: true })
+        await wait(50)
+        equal(event?.id, 't36', '快捷键未派发 momark:tool')
+        return '快捷键命中派发 momark:tool'
+      })
+
+      /* 汇总 */
+      const passed = results.filter((item) => item.status === 'PASS').length
+      const failed = results.length - passed
+      summary.textContent = `共 ${results.length} 项：通过 ${passed}，失败 ${failed}`
+      summary.style.background = failed ? '#8a1c16' : '#146c3a'
+
+      for (const result of results) {
+        const row = document.createElement('tr')
+        row.className = result.status.toLowerCase()
+        row.innerHTML = `<td>${result.id}</td><td>${result.name}</td><td>${result.status}</td><td>${result.detail}</td>`
+        rows.appendChild(row)
+      }
+      window.__DONE__ = true
+    </script>
+  </body>
+</html>
