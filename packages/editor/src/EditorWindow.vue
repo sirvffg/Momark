@@ -145,253 +145,464 @@
       @mousedown.prevent
     >
       <div ref="toolbarRowEl" class="momark-toolbar__row" @scroll="onToolbarScroll">
-        <div class="momark-toolbar__group momark-toolbar__group--pin">
+        <ToolbarExternalGroup
+          v-for="group in toolbarLayout.before.pin"
+          :key="group.id"
+          :group="group"
+          v-bind="externalProps"
+        />
+        <div class="momark-toolbar__group momark-toolbar__group--pin" data-momark-group="pin">
           <button
             class="momark-tool momark-tool--outline"
             :class="{ 'is-active': outlineOpen }"
             type="button"
+            data-momark-tool="outline"
             aria-label="文档大纲" data-tip="文档大纲"
             @click="toggleOutline"
           >
             <ListTree :size="16" :stroke-width="2" />
           </button>
-          <button class="momark-tool" type="button" aria-label="撤销 (Ctrl+Z)" data-tip="撤销 (Ctrl+Z)" @click="runHistory('undo')">
+          <button class="momark-tool" :class="{ 'is-disabled': props.readonly }" type="button" data-momark-tool="undo" aria-label="撤销" data-tip="撤销 (Ctrl+Z)" :disabled="props.readonly" @click="runHistory('undo')">
             <Undo2 :size="16" :stroke-width="2" />
           </button>
-          <button class="momark-tool" type="button" aria-label="重做 (Ctrl+Shift+Z)" data-tip="重做 (Ctrl+Shift+Z)" @click="runHistory('redo')">
+          <button class="momark-tool" :class="{ 'is-disabled': props.readonly }" type="button" data-momark-tool="redo" aria-label="重做" data-tip="重做 (Ctrl+Shift+Z)" :disabled="props.readonly" @click="runHistory('redo')">
             <Redo2 :size="16" :stroke-width="2" />
           </button>
         </div>
+        <ToolbarExternalGroup
+          v-for="group in toolbarLayout.after.pin"
+          :key="group.id"
+          :group="group"
+          v-bind="externalProps"
+        />
 
-        <div class="momark-toolbar__group">
+        <ToolbarExternalGroup
+          v-for="group in toolbarLayout.before.heading"
+          :key="group.id"
+          :group="group"
+          v-bind="externalProps"
+        />
+        <div class="momark-toolbar__group" data-momark-group="heading">
           <button
             class="momark-tool"
             :class="{
               'is-active': dropdown === 'heading' || headingLevel > 0,
-              'is-open': dropdown === 'heading'
+              'is-open': dropdown === 'heading',
+              'is-disabled': props.readonly
             }"
             type="button"
+            data-momark-tool="heading"
             aria-label="标题级别" data-tip="标题级别"
+            :disabled="props.readonly"
             @click="toggleDropdown('heading', $event)"
           >
             <Heading :size="16" :stroke-width="2" />
             <ChevronDown class="momark-tool__caret" :size="15" />
           </button>
+          <ToolbarExternalBlock
+            v-if="toolbarLayout.afterTool.heading?.length"
+            v-bind="externalProps"
+            :entries="toolbarLayout.afterTool.heading"
+          />
         </div>
+        <ToolbarExternalGroup
+          v-for="group in toolbarLayout.after.heading"
+          :key="group.id"
+          :group="group"
+          v-bind="externalProps"
+        />
 
-        <div class="momark-toolbar__group">
-          <button
-            v-for="tool in INLINE_TOOLS"
-            :key="tool.id"
-            class="momark-tool"
-            :class="[`momark-tool--${tool.id}`, { 'is-active': toolActive(tool.id) }]"
-            type="button"
-            :aria-label="tool.title" :data-tip="tool.title"
-            @click="applyTool(tool.id)"
-          >
-            <component :is="tool.icon" :size="16" :stroke-width="2" />
-          </button>
+        <ToolbarExternalGroup
+          v-for="group in toolbarLayout.before.inline"
+          :key="group.id"
+          :group="group"
+          v-bind="externalProps"
+        />
+        <div class="momark-toolbar__group" data-momark-group="inline">
+          <template v-for="tool in INLINE_TOOLS" :key="tool.id">
+            <button
+              class="momark-tool"
+              :class="[`momark-tool--${tool.id}`, { 'is-active': toolActive(tool.id), 'is-disabled': props.readonly }]"
+              type="button"
+              :data-momark-tool="tool.id"
+              :aria-label="tool.label" :data-tip="tool.title"
+              :disabled="props.readonly"
+              @click="applyTool(tool.id)"
+            >
+              <component :is="tool.icon" :size="16" :stroke-width="2" />
+            </button>
+            <ToolbarExternalBlock
+              v-if="toolbarLayout.afterTool[tool.id]?.length"
+              v-bind="externalProps"
+              :entries="toolbarLayout.afterTool[tool.id]"
+            />
+          </template>
           <button
             class="momark-tool momark-tool--textcolor"
             :class="{
               'is-active': dropdown === 'color' && colorTab === 'text',
-              'is-open': dropdown === 'color'
+              'is-open': dropdown === 'color',
+              'is-disabled': props.readonly
             }"
             type="button"
+            data-momark-tool="textcolor"
             aria-label="文字颜色" data-tip="文字颜色"
+            :disabled="props.readonly"
             @click="openColorPicker('text', $event)"
           >
             <Baseline :size="16" :stroke-width="2" />
             <ChevronDown class="momark-tool__caret" :size="15" />
           </button>
+          <ToolbarExternalBlock
+            v-if="toolbarLayout.afterTool.textcolor?.length"
+            v-bind="externalProps"
+            :entries="toolbarLayout.afterTool.textcolor"
+          />
           <button
             class="momark-tool"
-            :class="{ 'is-active': dropdown === 'insert', 'is-open': dropdown === 'insert' }"
+            :class="{ 'is-active': dropdown === 'insert', 'is-open': dropdown === 'insert', 'is-disabled': props.readonly }"
             type="button"
+            data-momark-tool="insert"
             aria-label="插入" data-tip="插入"
+            :disabled="props.readonly"
             @click="toggleDropdown('insert', $event)"
           >
             <Plus :size="16" :stroke-width="2" />
             <ChevronDown class="momark-tool__caret" :size="15" />
           </button>
+          <ToolbarExternalBlock
+            v-if="toolbarLayout.afterTool.insert?.length"
+            v-bind="externalProps"
+            :entries="toolbarLayout.afterTool.insert"
+          />
         </div>
+        <ToolbarExternalGroup
+          v-for="group in toolbarLayout.after.inline"
+          :key="group.id"
+          :group="group"
+          v-bind="externalProps"
+        />
 
-        <div class="momark-toolbar__group">
+        <ToolbarExternalGroup
+          v-for="group in toolbarLayout.before.format"
+          :key="group.id"
+          :group="group"
+          v-bind="externalProps"
+        />
+        <div class="momark-toolbar__group" data-momark-group="format">
           <button
             class="momark-tool"
-            :class="{ 'is-active': dropdown === 'fontsize', 'is-open': dropdown === 'fontsize' }"
+            :class="{ 'is-active': dropdown === 'fontsize', 'is-open': dropdown === 'fontsize', 'is-disabled': props.readonly }"
             type="button"
+            data-momark-tool="fontsize"
             aria-label="字号" data-tip="字号"
+            :disabled="props.readonly"
             @click="toggleDropdown('fontsize', $event)"
           >
             <Type :size="16" :stroke-width="2" />
             <ChevronDown class="momark-tool__caret" :size="15" />
           </button>
+          <ToolbarExternalBlock
+            v-if="toolbarLayout.afterTool.fontsize?.length"
+            v-bind="externalProps"
+            :entries="toolbarLayout.afterTool.fontsize"
+          />
           <button
             class="momark-tool"
-            :class="{ 'is-active': dropdown === 'align', 'is-open': dropdown === 'align' }"
+            :class="{ 'is-active': dropdown === 'align', 'is-open': dropdown === 'align', 'is-disabled': props.readonly }"
             type="button"
+            data-momark-tool="align"
             aria-label="对齐" data-tip="对齐"
+            :disabled="props.readonly"
             @click="toggleDropdown('align', $event)"
           >
             <AlignCenter :size="16" :stroke-width="2" />
             <ChevronDown class="momark-tool__caret" :size="15" />
           </button>
+          <ToolbarExternalBlock
+            v-if="toolbarLayout.afterTool.align?.length"
+            v-bind="externalProps"
+            :entries="toolbarLayout.afterTool.align"
+          />
         </div>
+        <ToolbarExternalGroup
+          v-for="group in toolbarLayout.after.format"
+          :key="group.id"
+          :group="group"
+          v-bind="externalProps"
+        />
 
-        <div class="momark-toolbar__group">
-          <button class="momark-tool" type="button" aria-label="无序列表" data-tip="无序列表" @click="runInsert('ul')">
+        <ToolbarExternalGroup
+          v-for="group in toolbarLayout.before.list"
+          :key="group.id"
+          :group="group"
+          v-bind="externalProps"
+        />
+        <div class="momark-toolbar__group" data-momark-group="list">
+          <button class="momark-tool" :class="{ 'is-disabled': props.readonly }" type="button" data-momark-tool="ul" aria-label="无序列表" data-tip="无序列表" :disabled="props.readonly" @click="runInsert('ul')">
             <List :size="16" :stroke-width="2" />
           </button>
-          <button class="momark-tool" type="button" aria-label="有序列表" data-tip="有序列表" @click="runInsert('ol')">
+          <ToolbarExternalBlock v-if="toolbarLayout.afterTool.ul?.length" v-bind="externalProps" :entries="toolbarLayout.afterTool.ul" />
+          <button class="momark-tool" :class="{ 'is-disabled': props.readonly }" type="button" data-momark-tool="ol" aria-label="有序列表" data-tip="有序列表" :disabled="props.readonly" @click="runInsert('ol')">
             <ListOrdered :size="16" :stroke-width="2" />
           </button>
-          <button class="momark-tool" type="button" aria-label="任务列表" data-tip="任务列表" @click="runInsert('task')">
+          <ToolbarExternalBlock v-if="toolbarLayout.afterTool.ol?.length" v-bind="externalProps" :entries="toolbarLayout.afterTool.ol" />
+          <button class="momark-tool" :class="{ 'is-disabled': props.readonly }" type="button" data-momark-tool="task" aria-label="任务列表" data-tip="任务列表" :disabled="props.readonly" @click="runInsert('task')">
             <SquareCheckBig :size="16" :stroke-width="2" />
           </button>
+          <ToolbarExternalBlock v-if="toolbarLayout.afterTool.task?.length" v-bind="externalProps" :entries="toolbarLayout.afterTool.task" />
           <button
             class="momark-tool"
-            :class="{ 'is-active': dropdown === 'timeline', 'is-open': dropdown === 'timeline' }"
+            :class="{ 'is-active': dropdown === 'timeline', 'is-open': dropdown === 'timeline', 'is-disabled': props.readonly }"
             type="button"
+            data-momark-tool="timeline"
             aria-label="时间线" data-tip="时间线"
+            :disabled="props.readonly"
             @click="toggleDropdown('timeline', $event)"
           >
             <GitCommitVertical :size="16" :stroke-width="2" />
             <ChevronDown class="momark-tool__caret" :size="15" />
           </button>
+          <ToolbarExternalBlock v-if="toolbarLayout.afterTool.timeline?.length" v-bind="externalProps" :entries="toolbarLayout.afterTool.timeline" />
           <button
             class="momark-tool"
-            :class="{ 'is-active': dropdown === 'table', 'is-open': dropdown === 'table' }"
+            :class="{ 'is-active': dropdown === 'table', 'is-open': dropdown === 'table', 'is-disabled': props.readonly }"
             type="button"
+            data-momark-tool="table"
             aria-label="表格" data-tip="表格"
+            :disabled="props.readonly"
             @click="toggleDropdown('table', $event)"
           >
             <Table :size="16" :stroke-width="2" />
             <ChevronDown class="momark-tool__caret" :size="15" />
           </button>
+          <ToolbarExternalBlock v-if="toolbarLayout.afterTool.table?.length" v-bind="externalProps" :entries="toolbarLayout.afterTool.table" />
           <button
             class="momark-tool"
-            :class="{ 'is-active': dropdown === 'callout', 'is-open': dropdown === 'callout' }"
+            :class="{ 'is-active': dropdown === 'callout', 'is-open': dropdown === 'callout', 'is-disabled': props.readonly }"
             type="button"
+            data-momark-tool="callout"
             aria-label="提示块" data-tip="提示块"
+            :disabled="props.readonly"
             @click="toggleDropdown('callout', $event)"
           >
             <Info :size="16" :stroke-width="2" />
             <ChevronDown class="momark-tool__caret" :size="15" />
           </button>
-          <button class="momark-tool" type="button" aria-label="手风琴" data-tip="手风琴" @click="insertAccordion">
+          <ToolbarExternalBlock v-if="toolbarLayout.afterTool.callout?.length" v-bind="externalProps" :entries="toolbarLayout.afterTool.callout" />
+          <button class="momark-tool" :class="{ 'is-disabled': props.readonly }" type="button" data-momark-tool="accordion" aria-label="手风琴" data-tip="手风琴" :disabled="props.readonly" @click="insertAccordion">
             <ListCollapse :size="16" :stroke-width="2" />
           </button>
+          <ToolbarExternalBlock v-if="toolbarLayout.afterTool.accordion?.length" v-bind="externalProps" :entries="toolbarLayout.afterTool.accordion" />
         </div>
+        <ToolbarExternalGroup
+          v-for="group in toolbarLayout.after.list"
+          :key="group.id"
+          :group="group"
+          v-bind="externalProps"
+        />
 
-        <div class="momark-toolbar__group">
+        <ToolbarExternalGroup
+          v-for="group in toolbarLayout.before.diagram"
+          :key="group.id"
+          :group="group"
+          v-bind="externalProps"
+        />
+        <div class="momark-toolbar__group" data-momark-group="diagram">
           <button
             class="momark-tool"
-            :class="{ 'is-active': dropdown === 'formula', 'is-open': dropdown === 'formula' }"
+            :class="{ 'is-active': dropdown === 'formula', 'is-open': dropdown === 'formula', 'is-disabled': props.readonly }"
             type="button"
+            data-momark-tool="formula"
             aria-label="公式" data-tip="公式"
+            :disabled="props.readonly"
             @click="toggleDropdown('formula', $event)"
           >
             <Sigma :size="16" :stroke-width="2" />
             <ChevronDown class="momark-tool__caret" :size="15" />
           </button>
+          <ToolbarExternalBlock v-if="toolbarLayout.afterTool.formula?.length" v-bind="externalProps" :entries="toolbarLayout.afterTool.formula" />
           <button
             class="momark-tool"
-            :class="{ 'is-active': dropdown === 'chart', 'is-open': dropdown === 'chart' }"
+            :class="{ 'is-active': dropdown === 'chart', 'is-open': dropdown === 'chart', 'is-disabled': props.readonly }"
             type="button"
+            data-momark-tool="chart"
             aria-label="图表" data-tip="图表"
+            :disabled="props.readonly"
             @click="toggleDropdown('chart', $event)"
           >
             <ChartColumn :size="16" :stroke-width="2" />
             <ChevronDown class="momark-tool__caret" :size="15" />
           </button>
+          <ToolbarExternalBlock v-if="toolbarLayout.afterTool.chart?.length" v-bind="externalProps" :entries="toolbarLayout.afterTool.chart" />
           <button
             class="momark-tool"
-            :class="{ 'is-active': dropdown === 'graph', 'is-open': dropdown === 'graph' }"
+            :class="{ 'is-active': dropdown === 'graph', 'is-open': dropdown === 'graph', 'is-disabled': props.readonly }"
             type="button"
+            data-momark-tool="graph"
             aria-label="图（Mermaid）" data-tip="图（Mermaid）"
+            :disabled="props.readonly"
             @click="toggleDropdown('graph', $event)"
           >
             <Network :size="16" :stroke-width="2" />
             <ChevronDown class="momark-tool__caret" :size="15" />
           </button>
+          <ToolbarExternalBlock v-if="toolbarLayout.afterTool.graph?.length" v-bind="externalProps" :entries="toolbarLayout.afterTool.graph" />
           <button
             class="momark-tool"
-            :class="{ 'is-active': dropdown === 'layout', 'is-open': dropdown === 'layout' }"
+            :class="{ 'is-active': dropdown === 'layout', 'is-open': dropdown === 'layout', 'is-disabled': props.readonly }"
             type="button"
+            data-momark-tool="layout"
             aria-label="多列" data-tip="多列"
+            :disabled="props.readonly"
             @click="toggleDropdown('layout', $event)"
           >
             <Columns3 :size="16" :stroke-width="2" />
             <ChevronDown class="momark-tool__caret" :size="15" />
           </button>
+          <ToolbarExternalBlock v-if="toolbarLayout.afterTool.layout?.length" v-bind="externalProps" :entries="toolbarLayout.afterTool.layout" />
         </div>
+        <ToolbarExternalGroup
+          v-for="group in toolbarLayout.after.diagram"
+          :key="group.id"
+          :group="group"
+          v-bind="externalProps"
+        />
 
-        <div class="momark-toolbar__group">
+        <ToolbarExternalGroup
+          v-for="group in toolbarLayout.before.media"
+          :key="group.id"
+          :group="group"
+          v-bind="externalProps"
+        />
+        <div class="momark-toolbar__group" data-momark-group="media">
           <button
             class="momark-tool"
-            :class="{ 'is-active': dropdown === 'files', 'is-open': dropdown === 'files' }"
+            :class="{ 'is-active': dropdown === 'files', 'is-open': dropdown === 'files', 'is-disabled': props.readonly }"
             type="button"
+            data-momark-tool="files"
             aria-label="插入文件" data-tip="插入文件"
+            :disabled="props.readonly"
             @click="toggleDropdown('files', $event)"
           >
             <Paperclip :size="16" :stroke-width="2" />
             <ChevronDown class="momark-tool__caret" :size="15" />
           </button>
+          <ToolbarExternalBlock v-if="toolbarLayout.afterTool.files?.length" v-bind="externalProps" :entries="toolbarLayout.afterTool.files" />
           <button
             class="momark-tool"
-            :class="{ 'is-active': dropdown === 'code', 'is-open': dropdown === 'code' }"
+            :class="{ 'is-active': dropdown === 'code', 'is-open': dropdown === 'code', 'is-disabled': props.readonly }"
             type="button"
+            data-momark-tool="code"
             aria-label="插入代码块" data-tip="插入代码块"
+            :disabled="props.readonly"
             @click="toggleDropdown('code', $event)"
           >
             <SquareCode :size="16" :stroke-width="2" />
             <ChevronDown class="momark-tool__caret" :size="15" />
           </button>
-          <button class="momark-tool" type="button" aria-label="插入 draw.io 图表" data-tip="插入 draw.io 图表" @click="insertDrawio">
+          <ToolbarExternalBlock v-if="toolbarLayout.afterTool.code?.length" v-bind="externalProps" :entries="toolbarLayout.afterTool.code" />
+          <button class="momark-tool" :class="{ 'is-disabled': props.readonly }" type="button" data-momark-tool="drawio" aria-label="插入 draw.io 图表" data-tip="插入 draw.io 图表" :disabled="props.readonly" @click="insertDrawio">
             <svg class="momark-tool__brand" viewBox="0 0 225 225" width="16" height="16" aria-hidden="true">
               <path fill="#F08705" d="M225,215.4c0,5.3-4.3,9.6-9.5,9.6H9.6C4.3,225,0,220.7,0,215.5V9.6C0,4.3,4.3,0,9.5,0h205.9c5.3,0,9.6,4.3,9.6,9.5V215.4z" />
               <path fill="#DF6C0C" d="M225,215.4c0,5.3-4.3,9.6-9.5,9.6H77.1l-44.8-45.5L60.2,134l82.7-102.7l82.1,84.5V215.4z" />
               <path fill="#FFFFFF" d="M184.6,125.8h-23.7l-25-42.7c5.7-1.2,9.8-6.2,9.7-12V39c0-6.8-5.4-12.3-12.2-12.3h-0.1H91.6c-6.8,0-12.3,5.4-12.3,12.2V39v32.1c0,5.8,4,10.8,9.7,12l-25,42.7H40.4c-6.8,0-12.3,5.4-12.3,12.2v0.1v32.1c0,6.8,5.4,12.3,12.2,12.3h0.1h41.7c6.8,0,12.3-5.4,12.3-12.2v-0.1v-32.1c0-6.8-5.4-12.3-12.2-12.3h-0.1h-4l24.8-42.4h19.3l24.9,42.4H143c-6.8,0-12.3,5.4-12.3,12.2v0.1v32.1c0,6.8,5.4,12.3,12.2,12.3h0.1h41.7c6.8,0,12.3-5.4,12.3-12.2v-0.1v-32.1c0-6.8-5.4-12.3-12.2-12.3C184.7,125.8,184.7,125.8,184.6,125.8z" />
             </svg>
           </button>
+          <ToolbarExternalBlock v-if="toolbarLayout.afterTool.drawio?.length" v-bind="externalProps" :entries="toolbarLayout.afterTool.drawio" />
           <button
             class="momark-tool"
-            :class="{ 'is-active': dropdown === 'emoji', 'is-open': dropdown === 'emoji' }"
+            :class="{ 'is-active': dropdown === 'emoji', 'is-open': dropdown === 'emoji', 'is-disabled': props.readonly }"
             type="button"
+            data-momark-tool="emoji"
             aria-label="插入表情" data-tip="插入表情"
+            :disabled="props.readonly"
             @click="toggleDropdown('emoji', $event)"
           >
             <Smile :size="16" :stroke-width="2" />
             <ChevronDown class="momark-tool__caret" :size="15" />
           </button>
+          <ToolbarExternalBlock v-if="toolbarLayout.afterTool.emoji?.length" v-bind="externalProps" :entries="toolbarLayout.afterTool.emoji" />
         </div>
+        <ToolbarExternalGroup
+          v-for="group in toolbarLayout.after.media"
+          :key="group.id"
+          :group="group"
+          v-bind="externalProps"
+        />
 
-        <div class="momark-toolbar__group">
-          <button
-            v-for="tool in BLOCK_TOOLS"
-            :key="tool.id"
-            class="momark-tool"
-            :class="{ 'is-active': toolActive(tool.id) }"
-            type="button"
-            :aria-label="tool.title" :data-tip="tool.title"
-            @click="applyTool(tool.id)"
-          >
-            <component :is="tool.icon" :size="16" :stroke-width="2" />
-          </button>
+        <ToolbarExternalGroup
+          v-for="group in toolbarLayout.before.block"
+          :key="group.id"
+          :group="group"
+          v-bind="externalProps"
+        />
+        <div class="momark-toolbar__group" data-momark-group="block">
+          <template v-for="tool in BLOCK_TOOLS" :key="tool.id">
+            <button
+              class="momark-tool"
+              :class="{ 'is-active': toolActive(tool.id), 'is-disabled': props.readonly }"
+              type="button"
+              :data-momark-tool="tool.id"
+              :aria-label="tool.label" :data-tip="tool.title"
+              :disabled="props.readonly"
+              @click="applyTool(tool.id)"
+            >
+              <component :is="tool.icon" :size="16" :stroke-width="2" />
+            </button>
+            <ToolbarExternalBlock
+              v-if="toolbarLayout.afterTool[tool.id]?.length"
+              v-bind="externalProps"
+              :entries="toolbarLayout.afterTool[tool.id]"
+            />
+          </template>
         </div>
+        <ToolbarExternalGroup
+          v-for="group in toolbarLayout.after.block"
+          :key="group.id"
+          :group="group"
+          v-bind="externalProps"
+        />
 
-        <div class="momark-toolbar__group">
+        <ToolbarExternalGroup
+          v-for="group in toolbarLayout.before.extra"
+          :key="group.id"
+          :group="group"
+          v-bind="externalProps"
+        />
+        <div
+          v-if="toolbarLayout.groupTail.extra?.length"
+          class="momark-toolbar__group momark-toolbar__group--extra"
+          data-momark-group="extra"
+        >
+          <ToolbarExternalBlock v-bind="externalProps" :entries="toolbarLayout.groupTail.extra" />
+        </div>
+        <ToolbarExternalGroup
+          v-for="group in toolbarLayout.after.extra"
+          :key="group.id"
+          :group="group"
+          v-bind="externalProps"
+        />
+        <ToolbarExternalGroup
+          v-for="group in toolbarLayout.before.export"
+          :key="group.id"
+          :group="group"
+          v-bind="externalProps"
+        />
+
+        <div class="momark-toolbar__group" data-momark-group="export">
           <button
             class="momark-tool"
             :class="{ 'is-active': dropdown === 'export', 'is-open': dropdown === 'export' }"
             type="button"
+            data-momark-tool="export"
             aria-label="导出" data-tip="导出"
             @click="toggleDropdown('export', $event)"
           >
             <Download :size="16" :stroke-width="2" />
             <ChevronDown class="momark-tool__caret" :size="15" />
           </button>
+          <ToolbarExternalBlock v-if="toolbarLayout.afterTool.export?.length" v-bind="externalProps" :entries="toolbarLayout.afterTool.export" />
         </div>
       </div>
 
@@ -408,6 +619,7 @@
         v-if="dropdown"
         ref="panelEl"
         class="momark-toolbar__panel"
+        :data-momark-panel="dropdown"
         :class="{
           'momark-toolbar__panel--plain': dropdown === 'color',
           'momark-toolbar__panel--grid': dropdown === 'emoji',
@@ -948,6 +1160,25 @@ import { collapseLongData } from './fold'
 import { wysiwyg, accordionExt, setWysiwygRenderers, clearWysiwygRenderCache } from './wysiwyg'
 import ColorPicker from './ColorPicker.vue'
 import Toc from './Toc.vue'
+import ToolbarExternalBlock from './ToolbarExternalBlock.vue'
+import ToolbarExternalGroup from './ToolbarExternalGroup.vue'
+import {
+  collectShortcuts,
+  isBuiltinGroupId,
+  isBuiltinToolId,
+  isSeparator,
+  isValidId,
+  resolveToolbarLayout,
+  shortcutFromEvent,
+  warn,
+  type MomarkToolbarApi,
+  type MomarkToolbarContext,
+  type MomarkToolbarEntry,
+  type MomarkToolbarGroup,
+  type MomarkToolbarItem,
+  type MomarkToolbarMenuItem,
+  type MomarkToolbarItemState
+} from './toolbar'
 import type {
   MomarkDocument,
   MomarkSaveFormat,
@@ -967,7 +1198,13 @@ const props = defineProps({
   saveFormat: { type: String as PropType<MomarkSaveFormat>, default: 'md' },
   options: { type: Object as PropType<Partial<MomarkOptions>>, default: undefined },
   /** 文档明暗，用于让编辑器皮肤与主题保持一致 */
-  theme: { type: String as PropType<'light' | 'dark'>, default: 'light' }
+  theme: { type: String as PropType<'light' | 'dark'>, default: 'light' },
+  /** 外部工具栏条目 */
+  tools: { type: Array as PropType<MomarkToolbarEntry[]>, default: () => [] },
+  /** 外部自定义分组 */
+  groups: { type: Array as PropType<MomarkToolbarGroup[]>, default: () => [] },
+  /** 只读模式 */
+  readonly: { type: Boolean, default: false }
 })
 
 const emit = defineEmits([
@@ -978,7 +1215,11 @@ const emit = defineEmits([
   'geometry',
   'update:content',
   'update:title',
-  'preview'
+  'preview',
+  'tool',
+  'tool-item',
+  'panel-action',
+  'tool-error'
 ])
 
 const HANDLES = ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'] as const
@@ -1385,6 +1626,365 @@ const html = ref('')
 const stats = ref<MomarkStats>({ cjk: 0, words: 0, chars: 0, lines: 0, minutes: 1 })
 const statusText = ref('就绪')
 const dropdown = ref<DropdownId | null>(null)
+
+/* ---------- 外部工具：注册表、布局、上下文与事件 ---------- */
+
+interface ToolOverride {
+  removed?: boolean
+  patch?: Partial<MomarkToolbarItem>
+  state?: Partial<MomarkToolbarItemState>
+}
+
+interface GroupOverride {
+  removed?: boolean
+  patch?: Partial<Omit<MomarkToolbarGroup, 'id' | 'tools'>>
+}
+
+const dynamicTools = ref<MomarkToolbarEntry[]>([])
+const dynamicGroups = ref<MomarkToolbarGroup[]>([])
+const toolOverrides = ref(new Map<string, ToolOverride>())
+const itemStates = ref(new Map<string, Map<string, Partial<MomarkToolbarItemState>>>())
+const groupOverrides = ref(new Map<string, GroupOverride>())
+const externalPanel = ref<string | null>(null)
+let toolbarAlive = true
+
+/** 把命令式状态合并到外部条目上；已被移除的条目返回 null */
+function withToolOverride(entry: MomarkToolbarEntry): MomarkToolbarEntry | null {
+  if (isSeparator(entry)) return entry
+  const override = toolOverrides.value.get(entry.id)
+  if (override?.removed) return null
+  let tool: MomarkToolbarItem = { ...entry }
+  if (override?.patch) tool = { ...tool, ...override.patch }
+  if (override?.state) tool = { ...tool, ...override.state }
+  const states = itemStates.value.get(entry.id)
+  if (states && tool.items) {
+    tool = {
+      ...tool,
+      items: tool.items.map((item) => {
+        if (isSeparator(item)) return item
+        const state = states.get(item.id)
+        return state ? { ...item, ...state } : item
+      })
+    }
+  }
+  return tool
+}
+
+const effectiveTools = computed<MomarkToolbarEntry[]>(() => {
+  const merged = [...props.tools, ...dynamicTools.value]
+  const result: MomarkToolbarEntry[] = []
+  for (const entry of merged) {
+    const next = withToolOverride(entry)
+    if (next) result.push(next)
+  }
+  return result
+})
+
+const effectiveGroups = computed<MomarkToolbarGroup[]>(() => {
+  const merged = [...props.groups, ...dynamicGroups.value]
+  const result: MomarkToolbarGroup[] = []
+  for (const group of merged) {
+    const override = groupOverrides.value.get(group.id)
+    if (override?.removed) continue
+    result.push(override?.patch ? { ...group, ...override.patch } : group)
+  }
+  return result
+})
+
+const toolbarLayout = computed(() => resolveToolbarLayout(effectiveTools.value, effectiveGroups.value))
+const registeredToolIds = computed(() => new Set(toolbarLayout.value.allTools.map((tool) => tool.id)))
+
+// Prop 引用整体替换：命令式增删与状态覆盖全部失效，以新 Prop 为准
+watch(
+  () => props.tools,
+  () => {
+    dynamicTools.value = []
+    toolOverrides.value = new Map()
+    itemStates.value = new Map()
+  }
+)
+watch(
+  () => props.groups,
+  () => {
+    dynamicGroups.value = []
+    groupOverrides.value = new Map()
+  }
+)
+
+function toolExists(id: string): boolean {
+  return registeredToolIds.value.has(id)
+}
+
+function itemExists(toolId: string, itemId: string): boolean {
+  const tool = toolbarLayout.value.allTools.find((item) => item.id === toolId)
+  return Boolean(tool?.items?.some((item) => !isSeparator(item) && item.id === itemId))
+}
+
+/** 写入类方法统一入口：只读 / 预览 / 未挂载时返回 false */
+function writeAtSelection(text: string): boolean {
+  if (!toolbarAlive || !view || props.readonly) return false
+  if (props.state.mode === 'preview') return false
+  const { from, to } = view.state.selection.main
+  view.dispatch({
+    changes: { from, to, insert: text },
+    selection: { anchor: from + text.length }
+  })
+  return true
+}
+
+function createToolbarContext(
+  tool: MomarkToolbarItem,
+  item?: MomarkToolbarMenuItem
+): MomarkToolbarContext {
+  const toolId = tool.id
+  const itemId = item?.id
+  const alive = (): boolean =>
+    toolbarAlive && toolExists(toolId) && (!itemId || itemExists(toolId, itemId))
+  return {
+    insert(text: string): boolean {
+      return alive() && writeAtSelection(text)
+    },
+    replaceSelection(text: string): boolean {
+      return alive() && writeAtSelection(text)
+    },
+    getSelection(): { from: number; to: number; text: string } {
+      if (!alive() || !view) return { from: 0, to: 0, text: '' }
+      const { from, to } = view.state.selection.main
+      return { from, to, text: view.state.sliceDoc(from, to) }
+    },
+    getText(): string {
+      return alive() && view ? view.state.doc.toString() : ''
+    },
+    focus(): void {
+      if (!alive() || !view || props.state.mode === 'preview') return
+      view.focus()
+    },
+    setState(state: Partial<MomarkToolbarItemState>): void {
+      if (alive()) setToolState(toolId, state)
+    },
+    setItemState(targetItemId: string, state: Partial<MomarkToolbarItemState>): void {
+      if (alive()) setItemState(toolId, targetItemId, state)
+    },
+    get readonly(): boolean {
+      return props.readonly
+    },
+    get mode(): 'edit' | 'wysiwyg' | 'split' | 'preview' {
+      return props.state.mode
+    }
+  }
+}
+
+function patchToolState(id: string, patch: Partial<MomarkToolbarItem>): void {
+  const current = toolOverrides.value.get(id) ?? {}
+  toolOverrides.value = new Map(toolOverrides.value).set(id, {
+    ...current,
+    patch: { ...current.patch, ...patch }
+  })
+}
+
+function setToolState(id: string, state: Partial<MomarkToolbarItemState>): boolean {
+  if (!toolExists(id)) return false
+  const current = toolOverrides.value.get(id) ?? {}
+  toolOverrides.value = new Map(toolOverrides.value).set(id, {
+    ...current,
+    state: { ...current.state, ...state }
+  })
+  return true
+}
+
+function setItemState(
+  toolId: string,
+  itemId: string,
+  state: Partial<MomarkToolbarItemState>
+): boolean {
+  if (!itemExists(toolId, itemId)) return false
+  const toolMap = new Map(itemStates.value.get(toolId) ?? [])
+  toolMap.set(itemId, { ...toolMap.get(itemId), ...state })
+  itemStates.value = new Map(itemStates.value).set(toolId, toolMap)
+  return true
+}
+
+function addTool(tool: MomarkToolbarItem, after?: string): boolean {
+  if (!tool || !isValidId(tool.id)) {
+    warn(`工具 id「${String(tool?.id)}」不合法，已拒绝`)
+    return false
+  }
+  if (isBuiltinToolId(tool.id)) {
+    warn(`工具 id「${tool.id}」与内置工具重名，已拒绝`)
+    return false
+  }
+  if (toolExists(tool.id)) {
+    warn(`工具 id「${tool.id}」已存在，已拒绝`)
+    return false
+  }
+  const overrides = new Map(toolOverrides.value)
+  overrides.delete(tool.id)
+  toolOverrides.value = overrides
+  const next: MomarkToolbarItem = after ? { ...tool, after } : { ...tool }
+  dynamicTools.value = [...dynamicTools.value, next]
+  return true
+}
+
+function removeTool(id: string): boolean {
+  if (!toolExists(id)) {
+    warn(`工具「${id}」不存在，无法移除`)
+    return false
+  }
+  if (externalPanel.value === id) externalPanel.value = null
+  const current = toolOverrides.value.get(id) ?? {}
+  toolOverrides.value = new Map(toolOverrides.value).set(id, { ...current, removed: true })
+  return true
+}
+
+function updateTool(id: string, patch: Partial<Omit<MomarkToolbarItem, 'id'>>): boolean {
+  if (!toolExists(id)) return false
+  const { id: ignoredId, ...rest } = patch as Partial<MomarkToolbarItem> & { id?: string }
+  if (ignoredId !== undefined) warn(`updateTool 不允许修改 id「${id}」，已忽略 id 字段`)
+  patchToolState(id, rest)
+  return true
+}
+
+function getTools(): readonly MomarkToolbarEntry[] {
+  return effectiveTools.value.map((entry) =>
+    isSeparator(entry)
+      ? { ...entry }
+      : { ...entry, items: entry.items?.map((item) => ({ ...item })) }
+  )
+}
+
+function addGroup(group: MomarkToolbarGroup): boolean {
+  if (!group || !isValidId(group.id)) {
+    warn(`分组 id「${String(group?.id)}」不合法，已拒绝`)
+    return false
+  }
+  if (isBuiltinGroupId(group.id)) {
+    warn(`分组 id「${group.id}」与内置分组冲突，已拒绝`)
+    return false
+  }
+  if (props.groups.some((item) => item.id === group.id)) {
+    warn(`分组 id「${group.id}」已存在，已拒绝`)
+    return false
+  }
+  if (group.after && group.before) {
+    warn(`分组「${group.id}」同时设置 after 与 before，已拒绝`)
+    return false
+  }
+  if (dynamicGroups.value.some((item) => item.id === group.id)) {
+    warn(`分组 id「${group.id}」已存在，已拒绝`)
+    return false
+  }
+  const overrides = new Map(groupOverrides.value)
+  overrides.delete(group.id)
+  groupOverrides.value = overrides
+  dynamicGroups.value = [...dynamicGroups.value, { ...group, tools: [...(group.tools ?? [])] }]
+  return true
+}
+
+function removeGroup(id: string): boolean {
+  if (!effectiveGroups.value.some((group) => group.id === id)) return false
+  const current = groupOverrides.value.get(id) ?? {}
+  groupOverrides.value = new Map(groupOverrides.value).set(id, { ...current, removed: true })
+  return true
+}
+
+function updateGroup(
+  id: string,
+  patch: Partial<Omit<MomarkToolbarGroup, 'id' | 'tools'>>
+): boolean {
+  if (!effectiveGroups.value.some((group) => group.id === id)) return false
+  const current = groupOverrides.value.get(id) ?? {}
+  groupOverrides.value = new Map(groupOverrides.value).set(id, {
+    ...current,
+    patch: { ...current.patch, ...patch }
+  })
+  return true
+}
+
+const toolbarApi: MomarkToolbarApi = {
+  addTool,
+  removeTool,
+  updateTool,
+  setToolState,
+  setItemState,
+  getTools,
+  addGroup,
+  removeGroup,
+  updateGroup
+}
+
+const externalProps = computed(() => ({
+  afterMap: toolbarLayout.value.afterTool,
+  ctxFor: createToolbarContext,
+  panel: externalPanel.value,
+  onOpenPanel: (key: string | null): void => {
+    externalPanel.value = key
+    if (key) dropdown.value = null
+  },
+  toolbarEl: toolbarEl.value,
+  readonly: props.readonly,
+  onTool: (id: string): void => {
+    emit('tool', { id })
+  },
+  onToolItem: (toolId: string, itemId: string): void => {
+    emit('tool-item', { toolId, itemId })
+  },
+  onPanelAction: (toolId: string, action: string, close: boolean): void => {
+    emit('panel-action', { toolId, action, close })
+  },
+  onToolError: (id: string, error: unknown): void => {
+    emit('tool-error', { id, error })
+  },
+  onActivate: (): void => {
+    dropdown.value = null
+  }
+}))
+
+const shortcutMap = computed(() => collectShortcuts(toolbarLayout.value.allTools))
+
+/** 快捷键只在编辑器根内生效；面板展开时只允许 Escape */
+function onToolbarShortcut(event: KeyboardEvent): void {
+  const root = windowEl.value
+  if (!root) return
+  const target = event.target as Node | null
+  if (target && !root.contains(target)) return
+  if (event.key === 'Escape') {
+    if (externalPanel.value) {
+      externalPanel.value = null
+      event.preventDefault()
+      event.stopPropagation()
+    }
+    return
+  }
+  if (externalPanel.value || dropdown.value) return
+  const combo = shortcutFromEvent(event)
+  if (!combo) return
+  const tool = shortcutMap.value.get(combo)
+  if (!tool) return
+  const button = root.querySelector<HTMLElement>(`[data-momark-tool="${tool.id}"]`)
+  if (!button) return
+  event.preventDefault()
+  event.stopPropagation()
+  button.click()
+}
+
+watch(
+  () => props.readonly,
+  () => {
+    dropdown.value = null
+    externalPanel.value = null
+  }
+)
+
+watch(
+  () => props.state.mode,
+  (mode) => {
+    if (mode === 'preview') {
+      dropdown.value = null
+      externalPanel.value = null
+    }
+  }
+)
+
 const colorTab = ref<'text' | 'background'>('text')
 const outlineOpen = ref(!isPhone())
 /** 分屏下的移动端预览：把预览正文限制成手机宽度看排版 */
@@ -2858,6 +3458,7 @@ function clampPanelToWindow(): void {
 }
 
 function toggleDropdown(id: DropdownId, event?: MouseEvent): void {
+  externalPanel.value = null
   if (dropdown.value === id) {
     dropdown.value = null
     return
@@ -4156,7 +4757,10 @@ function onMobileChange(event: MediaQueryListEvent): void {
 
 function onDocumentPointerDown(event: PointerEvent): void {
   const target = event.target as HTMLElement
-  if (!target.closest('.momark-toolbar')) closeDropdown()
+  if (!target.closest('.momark-toolbar')) {
+    closeDropdown()
+    externalPanel.value = null
+  }
   if (
     (themeMenuOpen.value || codeMenuOpen.value) &&
     !target.closest('.momark-sidebar__dropdown')
@@ -4221,6 +4825,7 @@ onMounted(() => {
   previewPaneEl.value?.addEventListener('momark:drawio-save', onDrawioSave)
   previewPaneEl.value?.addEventListener('click', onPreviewAnchorClick)
   document.addEventListener('pointerdown', onDocumentPointerDown)
+  document.addEventListener('keydown', onToolbarShortcut)
   document.addEventListener('mouseover', onFlyTipOver, true)
   document.addEventListener('scroll', hideFlyTip, true)
   document.addEventListener('pointerdown', hideFlyTip, true)
@@ -4233,11 +4838,13 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  toolbarAlive = false
   clearTimeout(previewTimer)
   setWysiwygRenderers(null)
   if (syncFrame) cancelAnimationFrame(syncFrame)
   if (lineBarFrame) cancelAnimationFrame(lineBarFrame)
   document.removeEventListener('pointerdown', onDocumentPointerDown)
+  document.removeEventListener('keydown', onToolbarShortcut)
   document.removeEventListener('mouseover', onFlyTipOver, true)
   document.removeEventListener('scroll', hideFlyTip, true)
   document.removeEventListener('pointerdown', hideFlyTip, true)
@@ -4260,5 +4867,39 @@ onBeforeUnmount(() => {
   view = null
 })
 
-defineExpose({ refreshPreview })
+/** 编辑器对外暴露：刷新预览 + 工具栏 API + 元素级编辑方法 */
+function focusEditor(): void {
+  if (props.state.mode === 'preview') return
+  view?.focus()
+}
+
+function getSelectionSnapshot(): { from: number; to: number; text: string } {
+  if (!toolbarAlive || !view) return { from: 0, to: 0, text: '' }
+  const { from, to } = view.state.selection.main
+  return { from, to, text: view.state.sliceDoc(from, to) }
+}
+
+function getEditorText(): string {
+  if (!toolbarAlive) return ''
+  return view?.state.doc.toString() ?? props.doc.content
+}
+
+defineExpose({
+  refreshPreview,
+  toolbar: toolbarApi,
+  addTool,
+  removeTool,
+  updateTool,
+  setToolState,
+  setItemState,
+  getTools,
+  addGroup,
+  removeGroup,
+  updateGroup,
+  insertText: writeAtSelection,
+  replaceSelection: writeAtSelection,
+  getSelection: getSelectionSnapshot,
+  getText: getEditorText,
+  focus: focusEditor
+})
 </script>

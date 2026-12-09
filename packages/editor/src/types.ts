@@ -4,6 +4,8 @@ export interface MomarkDocument {
   content: string
 }
 
+import type { MomarkToolbarEntry, MomarkToolbarGroup } from './toolbar'
+
 export type MomarkViewMode = 'edit' | 'wysiwyg' | 'split' | 'preview'
 
 /** 上传文件类型：对应插入菜单里用户选择的类别 */
@@ -47,6 +49,12 @@ export interface MomarkEditorProps {
   upload?: MomarkUploadHandler
   /** 点保存时回传的内容：markdown / markdown + 单文件 html / markdown + 待增强 htmlBody */
   saveFormat?: MomarkSaveFormat
+  /** 只读模式 */
+  readonly?: boolean
+  /** 外部工具栏条目 */
+  tools?: MomarkToolbarEntry[]
+  /** 外部自定义分组 */
+  groups?: MomarkToolbarGroup[]
 }
 
 export interface MomarkSavePayload {
