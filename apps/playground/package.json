@@ -1,6 +1,6 @@
 {
   "name": "@momark/playground",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "private": true,
   "type": "module",
   "scripts": {
@@ -9,9 +9,9 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@momark/core": "0.1.6",
-    "@momark/editor": "0.1.6",
-    "@momark/theme": "0.1.6",
+    "@momark/core": "0.1.7",
+    "@momark/editor": "0.1.7",
+    "@momark/theme": "0.1.7",
     "vue": "^3.5.13"
   },
   "devDependencies": {

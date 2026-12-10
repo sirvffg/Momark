@@ -1957,6 +1957,27 @@ function waitForVisible(
   mermaidWaiting.set(node, observer)
 }
 
+const mermaidSizeWatch = new WeakMap<HTMLElement, ResizeObserver>()
+
+/** gantt 一类图按容器宽度排版，容器宽度明显变化（首次布局没定宽/切分屏）后按新宽度重画 */
+function watchMermaidWidth(node: HTMLElement, width: number): void {
+  if (typeof ResizeObserver === 'undefined') return
+  mermaidSizeWatch.get(node)?.disconnect()
+  const observer = new ResizeObserver(() => {
+    const next = node.clientWidth
+    if (next < 40) return
+    if (Math.abs(next - width) < Math.max(24, width * 0.15)) return
+    observer.disconnect()
+    mermaidSizeWatch.delete(node)
+    node.classList.remove('is-rendered')
+    const canvas = node.querySelector<HTMLElement>('.momark-mermaid__canvas')
+    if (canvas) canvas.innerHTML = ''
+    void enhanceMermaid(node.parentElement ?? node)
+  })
+  observer.observe(node)
+  mermaidSizeWatch.set(node, observer)
+}
+
 /** 按当前页面的亮/暗主题与渲染时写入的属性，决定这张图用哪套 Mermaid 主题 */
 function resolveMermaidTheme(node: HTMLElement): string {
   const holder = node.closest('[data-theme]') as HTMLElement | null
@@ -1990,10 +2011,11 @@ async function enhanceMermaid(root: ParentNode): Promise<void> {
         theme: resolveMermaidTheme(node)
       })
       // 渲染用的临时容器挂到离屏宿主上：Mermaid 会往容器里塞测量用的 div，
-      // 直接挂在 body 上会短暂撑大页面、闪现滚动条，异常时还会残留节点
+      // 直接挂在 body 上会短暂撑大页面、闪现滚动条，异常时还会残留节点。
+      // 宿主宽度必须和真实容器一致——gantt 等图会按容器宽度算尺寸，给 1px 会被压成 1px 宽
       const host = document.createElement('div')
-      host.style.cssText =
-        'position:absolute;left:-10000px;top:0;width:1px;height:1px;overflow:hidden;pointer-events:none;'
+      const hostWidth = canvas.clientWidth || 800
+      host.style.cssText = `position:absolute;left:-10000px;top:0;width:${hostWidth}px;height:1px;overflow:hidden;pointer-events:none;`
       document.body.appendChild(host)
       try {
         const result = await mermaid.render(id, source, host)
@@ -2002,6 +2024,7 @@ async function enhanceMermaid(root: ParentNode): Promise<void> {
         }
         canvas.innerHTML = result.svg
         node.classList.add('is-rendered')
+        watchMermaidWidth(node, hostWidth)
       } finally {
         host.remove()
       }

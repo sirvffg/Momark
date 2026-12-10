@@ -120,10 +120,10 @@ npm run dev
 
 | 包名 | 版本 | 说明 |
 | --- | --- | --- |
-| [`@momark/core`](https://www.npmjs.com/package/@momark/core) | 0.1.6 | 渲染内核（GFM 扩展、KaTeX、Mermaid、ECharts、Graphviz、abc、draw.io） |
-| [`@momark/theme`](https://www.npmjs.com/package/@momark/theme) | 0.1.6 | 主题样式（`--momark-*` CSS 变量、代码配色） |
-| [`@momark/sdk`](https://www.npmjs.com/package/@momark/sdk) | 0.1.6 | 前台渲染 SDK（`render` / `[data-momark]`） |
-| [`@momark/editor`](https://www.npmjs.com/package/@momark/editor) | 0.1.6 | 编辑器组件（Vue 3 组件 + Web Component） |
+| [`@momark/core`](https://www.npmjs.com/package/@momark/core) | 0.1.7 | 渲染内核（GFM 扩展、KaTeX、Mermaid、ECharts、Graphviz、abc、draw.io） |
+| [`@momark/theme`](https://www.npmjs.com/package/@momark/theme) | 0.1.7 | 主题样式（`--momark-*` CSS 变量、代码配色） |
+| [`@momark/sdk`](https://www.npmjs.com/package/@momark/sdk) | 0.1.7 | 前台渲染 SDK（`render` / `[data-momark]`） |
+| [`@momark/editor`](https://www.npmjs.com/package/@momark/editor) | 0.1.7 | 编辑器组件（Vue 3 组件 + Web Component） |
 
 ```bash
 npm i @momark/core @momark/theme @momark/sdk @momark/editor
