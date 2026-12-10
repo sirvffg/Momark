@@ -130,5 +130,5 @@ watch(
 )
 
 void nextTick().then(() => {
-  post('momark:ready', { version: '0.1.4' })
+  post('momark:ready', { version: '0.1.5' })
 })

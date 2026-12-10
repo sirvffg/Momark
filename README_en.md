@@ -121,10 +121,10 @@ Release packaging (Windows): `powershell -ExecutionPolicy Bypass -File .\build.p
 
 | Package | Version | Description |
 | --- | --- | --- |
-| [`@momark/core`](https://www.npmjs.com/package/@momark/core) | 0.1.4 | Rendering core (GFM extensions, KaTeX, Mermaid, ECharts, Graphviz, abc, draw.io) |
-| [`@momark/theme`](https://www.npmjs.com/package/@momark/theme) | 0.1.4 | Theme styles (`--momark-*` CSS variables, code themes) |
-| [`@momark/sdk`](https://www.npmjs.com/package/@momark/sdk) | 0.1.4 | Front-end rendering SDK (`render` / `[data-momark]`) |
-| [`@momark/editor`](https://www.npmjs.com/package/@momark/editor) | 0.1.4 | Editor component (Vue 3 component + Web Component) |
+| [`@momark/core`](https://www.npmjs.com/package/@momark/core) | 0.1.5 | Rendering core (GFM extensions, KaTeX, Mermaid, ECharts, Graphviz, abc, draw.io) |
+| [`@momark/theme`](https://www.npmjs.com/package/@momark/theme) | 0.1.5 | Theme styles (`--momark-*` CSS variables, code themes) |
+| [`@momark/sdk`](https://www.npmjs.com/package/@momark/sdk) | 0.1.5 | Front-end rendering SDK (`render` / `[data-momark]`) |
+| [`@momark/editor`](https://www.npmjs.com/package/@momark/editor) | 0.1.5 | Editor component (Vue 3 component + Web Component) |
 
 ```bash
 npm i @momark/core @momark/theme @momark/sdk @momark/editor

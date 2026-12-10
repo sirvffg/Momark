@@ -2735,6 +2735,47 @@ function bindFootnoteNavigation(root: ParentNode): void {
   })
 }
 
+const tocRoots = new WeakSet<EventTarget>()
+
+/** 转义 id，供 querySelector 使用；环境无 CSS.escape 时退回字符级转义 */
+function escapeId(id: string): string {
+  const api = (globalThis as any).CSS
+  if (api && typeof api.escape === 'function') return api.escape(id)
+  return id.replace(/([^\w\u4e00-\u9fa5-])/g, '\\$1')
+}
+
+/** 内联目录 [TOC] 跳过锚点默认行为：平滑滚动，且不写入 location.hash */
+function bindTocNavigation(root: ParentNode): void {
+  const host = root as unknown as EventTarget
+  if (!host || typeof (host as any).addEventListener !== 'function') return
+  if (tocRoots.has(host)) return
+  tocRoots.add(host)
+  host.addEventListener('click', (event) => {
+    // 外部已接管（编辑器预览、博客自定义跳转）时不再重复处理
+    if (event.defaultPrevented) return
+    const link = (event.target as Element | null)?.closest?.(
+      '.momark-toc-inline a[href^="#"]'
+    ) as HTMLAnchorElement | null
+    if (!link) return
+    const href = link.getAttribute('href')
+    if (!href || href.length < 2) return
+    let id = href.slice(1)
+    try {
+      id = decodeURIComponent(id)
+    } catch {
+      /* 编码异常按原文匹配 */
+    }
+    const target =
+      (root as ParentNode).querySelector?.<HTMLElement>(`#${escapeId(id)}`) ??
+      document.getElementById(id)
+    if (!target) return
+    event.preventDefault()
+    const reduce =
+      typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
+    target.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' })
+  })
+}
+
 /* --------------------------- 文件卡片本地预览 --------------------------- */
 
 /** 按 URL 缓存的脚本加载 Promise，同一地址只注入一次 */
@@ -3056,6 +3097,7 @@ export function enhance(
   if (typeof document === 'undefined' || !root) return
 
   bindFootnoteNavigation(root)
+  bindTocNavigation(root)
   // 播放器隐藏「下载」按钮（Chrome 支持 controlsList，其余走 CSS 兜底）
   root.querySelectorAll<HTMLMediaElement>('video, audio').forEach((media) => {
     media.controlsList = 'nodownload'
@@ -3148,6 +3190,28 @@ export function observeReading(options: ReadingOptions): () => void {
     (heading) => Boolean(heading.id)
   )
 
+  // 侧栏目录锚点默认会写入 location.hash，这里改为仅滚动；外部已接管时跳过
+  const onTocClick = (event: Event): void => {
+    if (event.defaultPrevented) return
+    const link = (event.target as Element | null)?.closest?.('a[href^="#"]') as HTMLAnchorElement | null
+    if (!link) return
+    const href = link.getAttribute('href')
+    if (!href || href.length < 2) return
+    let id = href.slice(1)
+    try {
+      id = decodeURIComponent(id)
+    } catch {
+      /* 编码异常按原文匹配 */
+    }
+    const target = article.querySelector<HTMLElement>(`#${escapeId(id)}`)
+    if (!target) return
+    event.preventDefault()
+    const reduce =
+      typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
+    target.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' })
+  }
+  options.toc?.addEventListener('click', onTocClick)
+
   const update = (): void => {
     frame = 0
 
@@ -3184,6 +3248,7 @@ export function observeReading(options: ReadingOptions): () => void {
     window.removeEventListener('scroll', onScroll)
     document.removeEventListener('scroll', onScroll, true)
     window.removeEventListener('resize', onScroll)
+    options.toc?.removeEventListener('click', onTocClick)
     if (frame) window.cancelAnimationFrame(frame)
     holder?.remove()
   }
