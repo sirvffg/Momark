@@ -2031,6 +2031,21 @@ const lineBarHeadings = computed(() => LINE_BAR_HEADINGS.slice(0, lineBarHeading
 const lineBarMenu = computed(() => LINE_BAR_MENU.slice(0, lineBarMenuShown.value))
 // 分屏拖动分隔条期间隐藏空行工具条，避免它悬在半空/错位
 let splitResizing = false
+// 鼠标按住期间不出现空行工具条：否则会在 mouseup 之前冒出来盖住鼠标，吞掉 click
+let pointerHeld = false
+
+function onGlobalPointerDown(event: PointerEvent): void {
+  // 按在工具条自身的按钮上时不算：否则工具条会在 mouseup 前被摘除，按钮收不到 click
+  const target = event.target as Node | null
+  pointerHeld = !(target && lineBarEl.value?.contains(target))
+}
+
+function onGlobalPointerUp(): void {
+  if (!pointerHeld) return
+  pointerHeld = false
+  // 松开后光标已经落在空行上，这时才让工具条出现
+  syncLineBar()
+}
 const scrollHost = ref<HTMLElement | null>(null)
 let lineBarFrame = 0
 
@@ -2881,7 +2896,14 @@ function formatEmptyLine(kind: EmptyLineFormat): void {
 function updateLineBar(): void {
   const editorView = view
   const pane = editorEl.value?.getBoundingClientRect()
-  if (!editorView || !pane || !editorView.hasFocus || props.state.mode === 'preview' || splitResizing) {
+  if (
+    !editorView ||
+    !pane ||
+    pointerHeld ||
+    !editorView.hasFocus ||
+    props.state.mode === 'preview' ||
+    splitResizing
+  ) {
     lineBar.value = null
     return
   }
@@ -4855,6 +4877,9 @@ onMounted(() => {
   previewPaneEl.value?.addEventListener('momark:drawio-save', onDrawioSave)
   previewPaneEl.value?.addEventListener('click', onPreviewAnchorClick, true)
   document.addEventListener('pointerdown', onDocumentPointerDown)
+  window.addEventListener('pointerdown', onGlobalPointerDown, true)
+  window.addEventListener('pointerup', onGlobalPointerUp, true)
+  window.addEventListener('pointercancel', onGlobalPointerUp, true)
   document.addEventListener('keydown', onToolbarShortcut)
   document.addEventListener('mouseover', onFlyTipOver, true)
   document.addEventListener('scroll', hideFlyTip, true)
@@ -4874,6 +4899,9 @@ onBeforeUnmount(() => {
   if (syncFrame) cancelAnimationFrame(syncFrame)
   if (lineBarFrame) cancelAnimationFrame(lineBarFrame)
   document.removeEventListener('pointerdown', onDocumentPointerDown)
+  window.removeEventListener('pointerdown', onGlobalPointerDown, true)
+  window.removeEventListener('pointerup', onGlobalPointerUp, true)
+  window.removeEventListener('pointercancel', onGlobalPointerUp, true)
   document.removeEventListener('keydown', onToolbarShortcut)
   document.removeEventListener('mouseover', onFlyTipOver, true)
   document.removeEventListener('scroll', hideFlyTip, true)

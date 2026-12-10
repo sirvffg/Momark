@@ -1,6 +1,6 @@
 {
   "name": "@momark/sdk",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "private": false,
   "description": "Momark 前台渲染 SDK：自动扫描 [data-momark] 并渲染 Markdown",
   "license": "AGPL-3.0-or-later",
@@ -26,8 +26,8 @@
     "build": "vite build"
   },
   "dependencies": {
-    "@momark/core": "0.1.5",
-    "@momark/theme": "0.1.5",
+    "@momark/core": "0.1.6",
+    "@momark/theme": "0.1.6",
     "katex": "^0.16.11"
   }
 }

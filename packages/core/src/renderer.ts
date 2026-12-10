@@ -1989,12 +1989,22 @@ async function enhanceMermaid(root: ParentNode): Promise<void> {
         securityLevel: 'strict',
         theme: resolveMermaidTheme(node)
       })
-      const result = await mermaid.render(id, source)
-      if (result.svg.includes('translate(undefined, NaN)')) {
-        throw new Error('Mermaid 返回了无效坐标')
+      // 渲染用的临时容器挂到离屏宿主上：Mermaid 会往容器里塞测量用的 div，
+      // 直接挂在 body 上会短暂撑大页面、闪现滚动条，异常时还会残留节点
+      const host = document.createElement('div')
+      host.style.cssText =
+        'position:absolute;left:-10000px;top:0;width:1px;height:1px;overflow:hidden;pointer-events:none;'
+      document.body.appendChild(host)
+      try {
+        const result = await mermaid.render(id, source, host)
+        if (result.svg.includes('translate(undefined, NaN)')) {
+          throw new Error('Mermaid 返回了无效坐标')
+        }
+        canvas.innerHTML = result.svg
+        node.classList.add('is-rendered')
+      } finally {
+        host.remove()
       }
-      canvas.innerHTML = result.svg
-      node.classList.add('is-rendered')
     } catch (error) {
       console.warn('[momark] Mermaid 渲染失败', error)
       node.classList.add('is-failed')
