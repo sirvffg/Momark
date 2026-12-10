@@ -3027,7 +3027,6 @@ function onPreviewAnchorClick(event: MouseEvent): void {
   } else {
     smoothScrollEl(pane, top)
   }
-  history.replaceState(null, '', anchor.hash)
 }
 
 /** 大纲跳转用：平滑滚动某个面板，动画期间屏蔽双向同步；超长文档直接定位 */

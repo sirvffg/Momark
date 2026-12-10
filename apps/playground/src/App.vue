@@ -361,7 +361,6 @@ function jumpTo(id: string): boolean {
   if (!target) return false
   // 顶栏是 sticky 的，减去高度避免标题被遮住
   animatePageScroll(document.body.scrollTop + target.getBoundingClientRect().top - 72)
-  history.replaceState(null, '', `#${id}`)
   return true
 }
 
