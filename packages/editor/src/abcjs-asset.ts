@@ -5,13 +5,11 @@
  * 因此这里按当前模块地址解析，接入方整体部署 editor/ 即可离线渲染五线谱。
  * playground（dev / demo）通过 Vite define 注入 ./abcjs/abcjs-basic-min.js。
  */
+import { bundledAssetUrl } from './asset-url'
+
 declare const __MOMARK_ABCJS_URL__: string | undefined
 
-function bundledAbcjsUrl(): string {
-  // 用运行时拼接，避免被 Vite 当成静态资源扫描
-  const href = new URL(import.meta.url).href
-  return `${href.slice(0, href.lastIndexOf('/') + 1)}abcjs/abcjs-basic-min.js`
-}
-
 export const ABCJS_URL: string =
-  typeof __MOMARK_ABCJS_URL__ === 'string' ? __MOMARK_ABCJS_URL__ : bundledAbcjsUrl()
+  typeof __MOMARK_ABCJS_URL__ === 'string'
+    ? __MOMARK_ABCJS_URL__
+    : bundledAssetUrl('abcjs/abcjs-basic-min.js')
